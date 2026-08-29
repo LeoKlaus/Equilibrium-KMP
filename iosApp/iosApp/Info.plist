@@ -4,5 +4,11 @@
 <dict>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_equilibrium._tcp</string>
+	</array>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Equilibrium discovers hubs on your local network.</string>
 </dict>
 </plist>

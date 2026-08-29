@@ -34,6 +34,9 @@ import me.wehrfritz.equilibrium.api.equilibriumJson
 
 /** Ported from `HubConnectionHandler.swift` and its `Convenience Methods/` extensions. */
 
+private val defaultApiHandlerFactory: (DiscoveredService) -> EquilibriumApiHandler =
+    { service -> EquilibriumApiHandler(service.host, service.port) }
+
 /** Ported from `HubConnectionHandler/HubConnectionError.swift`. */
 sealed class HubConnectionException(message: String) : Exception(message) {
     class NoApiHandler : HubConnectionException("Couldn't access ApiHandler")
@@ -43,15 +46,17 @@ sealed class HubConnectionException(message: String) : Exception(message) {
 
 /**
  * Swift's `@Observable` state holder becomes a plain class exposing [StateFlow]s.
- * [apiHandlerFactory] and [scope] are injectable for tests.
+ * The primary constructor ([apiHandlerFactory], [scope]) is `internal` for tests; Swift/ObjC
+ * callers use the no-arg or `HubStore`-only secondary constructors.
  */
-class HubConnectionHandler(
-    private val store: HubStore = InMemoryHubStore(),
+class HubConnectionHandler internal constructor(
+    private val store: HubStore,
+    private val apiHandlerFactory: (DiscoveredService) -> EquilibriumApiHandler,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
-    private val apiHandlerFactory: (DiscoveredService) -> EquilibriumApiHandler = { service ->
-        EquilibriumApiHandler(service.host, service.port)
-    },
 ) {
+    constructor() : this(InMemoryHubStore(), defaultApiHandlerFactory)
+
+    constructor(store: HubStore) : this(store, defaultApiHandlerFactory)
     private val _apiHandler = MutableStateFlow<EquilibriumApiHandler?>(null)
     val apiHandler: StateFlow<EquilibriumApiHandler?> = _apiHandler.asStateFlow()
 
