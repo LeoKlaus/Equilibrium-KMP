@@ -1,0 +1,42 @@
+package me.wehrfritz.equilibrium.api
+
+/**
+ * [path] is the request path relative to the hub base URL.
+ */
+sealed class ApiEndpoint(val path: String) {
+
+    data object Commands : ApiEndpoint("/commands")
+    data class Command(val id: Int) : ApiEndpoint("/commands/$id")
+    data class SendCommand(val id: Int) : ApiEndpoint("/commands/$id/send")
+
+    data object Devices : ApiEndpoint("/devices")
+    data class Device(val id: Int) : ApiEndpoint("/devices/$id")
+
+    data object BluetoothDevices : ApiEndpoint("/bluetooth/devices")
+    data object BluetoothStartAdvert : ApiEndpoint("/bluetooth/start_advertisement")
+    data object BluetoothStartPairing : ApiEndpoint("/bluetooth/start_pairing")
+    data class BluetoothConnect(val address: String) : ApiEndpoint("/bluetooth/connect/$address")
+    data object BluetoothDisconnect : ApiEndpoint("/bluetooth/disconnect")
+
+    data object Images : ApiEndpoint("/images")
+    data class Image(val id: Int) : ApiEndpoint("/images/$id")
+
+    data object Macros : ApiEndpoint("/macros")
+    data class Macro(val id: Int) : ApiEndpoint("/macros/$id")
+    data class SendMacro(val id: Int) : ApiEndpoint("/macros/$id/execute")
+
+    data object Scenes : ApiEndpoint("/scenes")
+    data class Scene(val id: Int) : ApiEndpoint("/scenes/$id")
+    data class StartScene(val id: Int) : ApiEndpoint("/scenes/$id/start")
+    data class SetCurrentScene(val id: Int) : ApiEndpoint("/scenes/$id/set_current")
+    data class GetKeymapSuggestion(val id: Int) : ApiEndpoint("/scenes/$id/keymap_suggestions")
+    data object StopCurrentScene : ApiEndpoint("/scenes/stop")
+
+    data object Info : ApiEndpoint("/info")
+    data object SystemStatus : ApiEndpoint("/system/status")
+
+    data object WsStatus : ApiEndpoint("/ws/status")
+    data object WsCommands : ApiEndpoint("/ws/commands")
+    data object WsBtPairing : ApiEndpoint("/ws/bt_pairing")
+    data object WsKeyboard : ApiEndpoint("/ws/keyboard")
+}
