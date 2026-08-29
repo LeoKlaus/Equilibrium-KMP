@@ -1,0 +1,185 @@
+package me.wehrfritz.equilibrium.api
+
+import io.ktor.client.HttpClient
+import io.ktor.client.HttpClientConfig
+import io.ktor.client.call.body
+import io.ktor.client.engine.HttpClientEngine
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.client.plugins.websocket.DefaultClientWebSocketSession
+import io.ktor.client.plugins.websocket.WebSockets
+import io.ktor.client.plugins.websocket.webSocketSession
+import io.ktor.client.request.HttpRequestBuilder
+import io.ktor.client.request.forms.MultiPartFormDataContent
+import io.ktor.client.request.forms.formData
+import io.ktor.client.request.get
+import io.ktor.client.request.request
+import io.ktor.client.request.setBody
+import io.ktor.client.request.url
+import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.ContentType
+import io.ktor.http.Headers
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
+import io.ktor.http.contentType
+import io.ktor.http.isSuccess
+import io.ktor.serialization.kotlinx.json.json
+import kotlinx.serialization.json.Json
+
+/** Ported from `EquilibriumAPI/EquilibriumAPIHandler.swift`. */
+
+/** Mirrors Swift's `EquilibriumAPIError` plus a wrapper for a thrown [HttpValidationError]. */
+sealed class EquilibriumApiException(message: String?) : Exception(message) {
+
+    class InvalidHostAndPort(hostAndPort: String) :
+        EquilibriumApiException("Invalid host/port: $hostAndPort")
+
+    class NoValidServerResponse :
+        EquilibriumApiException("No valid server response")
+
+    class UnexpectedServerResponse(val statusCode: Int, val response: String?) :
+        EquilibriumApiException("Unexpected server response ($statusCode)" + (response?.let { ": $it" } ?: ""))
+
+    /** The server returned a FastAPI 422 body. */
+    class Validation(val error: HttpValidationError) :
+        EquilibriumApiException("Request validation failed: ${error.detail}")
+}
+
+/** JSON config shared by the Ktor client and the manual error-body parse. */
+internal val equilibriumJson: Json = Json {
+    ignoreUnknownKeys = true
+    explicitNulls = false
+}
+
+private val equilibriumClientConfig: HttpClientConfig<*>.() -> Unit = {
+    install(ContentNegotiation) { json(equilibriumJson) }
+    install(WebSockets)
+    expectSuccess = false
+}
+
+/** Default client; picks the engine on the classpath for the current target. */
+fun defaultEquilibriumHttpClient(): HttpClient = HttpClient(equilibriumClientConfig)
+
+/** For tests: a client backed by an explicit engine (e.g. `MockEngine`). */
+fun equilibriumHttpClient(engine: HttpClientEngine): HttpClient =
+    HttpClient(engine, equilibriumClientConfig)
+
+class EquilibriumApiHandler(
+    host: String,
+    port: Int,
+    @PublishedApi internal val client: HttpClient = defaultEquilibriumHttpClient(),
+) {
+    @PublishedApi internal val baseUrl: String = "http://$host:$port"
+    private val wsHost: String = "$host:$port"
+
+    init {
+        if (host.isBlank() || port !in 1..65535 || host.any { it.isWhitespace() }) {
+            throw EquilibriumApiException.InvalidHostAndPort(wsHost)
+        }
+    }
+
+    // --- Swift: get(endpoint:) async throws -> Data ---
+    suspend fun get(endpoint: ApiEndpoint): ByteArray =
+        executeRequest(endpoint, HttpMethod.Get).body()
+
+    // --- Swift: get<T: Decodable>(endpoint:) async throws -> T ---
+    suspend inline fun <reified T> getAs(endpoint: ApiEndpoint): T =
+        executeRequest(endpoint, HttpMethod.Get).body()
+
+    // --- Swift: patch<T: Codable>(endpoint:, object:) async throws -> T ---
+    suspend inline fun <reified T> patch(endpoint: ApiEndpoint, body: T): T =
+        executeRequest(endpoint, HttpMethod.Patch) {
+            contentType(ContentType.Application.Json)
+            setBody(body)
+        }.body()
+
+    // --- Swift: post(endpoint:) async throws ---
+    suspend fun post(endpoint: ApiEndpoint) {
+        executeRequest(endpoint, HttpMethod.Post)
+    }
+
+    // --- Swift: post<T: Codable>(endpoint:, object:) async throws -> T ---
+    suspend inline fun <reified T> post(endpoint: ApiEndpoint, body: T): T =
+        executeRequest(endpoint, HttpMethod.Post) {
+            contentType(ContentType.Application.Json)
+            setBody(body)
+        }.body()
+
+    // --- Swift: delete(endpoint:) async throws ---
+    suspend fun delete(endpoint: ApiEndpoint) {
+        executeRequest(endpoint, HttpMethod.Delete)
+    }
+
+    /**
+     * Swift takes a `fileURL: URL` and reads it; `commonMain` has no filesystem, so the
+     * caller supplies the bytes. Field name is `file`, matching the Swift implementation.
+     */
+    suspend inline fun <reified T> postMultipartForm(
+        endpoint: ApiEndpoint,
+        fileName: String,
+        fileContentType: String,
+        fileBytes: ByteArray,
+    ): T = executeRequest(endpoint, HttpMethod.Post) {
+        setBody(
+            MultiPartFormDataContent(
+                formData {
+                    append(
+                        key = "file",
+                        value = fileBytes,
+                        headers = Headers.build {
+                            append(HttpHeaders.ContentType, fileContentType)
+                            append(HttpHeaders.ContentDisposition, "filename=\"$fileName\"")
+                        },
+                    )
+                },
+            ),
+        )
+    }.body()
+
+    /**
+     * Swift returns a `URLSessionWebSocketTask`; the Ktor equivalent is an open session.
+     * Caller drives `incoming` / `send` and is responsible for closing it.
+     */
+    suspend fun openWebSocket(endpoint: ApiEndpoint): DefaultClientWebSocketSession =
+        client.webSocketSession { url("ws://$wsHost${endpoint.path}") }
+
+    /** Closes the underlying client. Do not call when a shared client was injected. */
+    fun close() = client.close()
+
+    @PublishedApi
+    internal suspend fun executeRequest(
+        endpoint: ApiEndpoint,
+        method: HttpMethod,
+        configure: HttpRequestBuilder.() -> Unit = {},
+    ): HttpResponse {
+        val response = client.request(baseUrl + endpoint.path) {
+            this.method = method
+            configure()
+        }
+        if (response.status.isSuccess()) return response
+
+        val body = runCatching { response.bodyAsText() }.getOrNull()
+        if (body != null) {
+            runCatching { equilibriumJson.decodeFromString<HttpValidationError>(body) }
+                .getOrNull()
+                ?.let { throw EquilibriumApiException.Validation(it) }
+        }
+        throw EquilibriumApiException.UnexpectedServerResponse(response.status.value, body)
+    }
+
+    companion object {
+        // --- Swift: static testConnection(host:port:) async throws -> ServerInfo ---
+        suspend fun testConnection(
+            host: String,
+            port: Int,
+            client: HttpClient? = null,
+        ): ServerInfo {
+            val http = client ?: defaultEquilibriumHttpClient()
+            return try {
+                http.get("http://$host:$port${ApiEndpoint.Info.path}").body()
+            } finally {
+                if (client == null) http.close()
+            }
+        }
+    }
+}
