@@ -1,0 +1,236 @@
+package me.wehrfritz.equilibrium.hub
+
+import io.ktor.client.plugins.websocket.DefaultClientWebSocketSession
+import io.ktor.websocket.Frame
+import io.ktor.websocket.close
+import io.ktor.websocket.readBytes
+import io.ktor.websocket.readText
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import me.wehrfritz.equilibrium.api.ApiEndpoint
+import me.wehrfritz.equilibrium.api.BleDevice
+import me.wehrfritz.equilibrium.api.Command
+import me.wehrfritz.equilibrium.api.CommandType
+import me.wehrfritz.equilibrium.api.Device
+import me.wehrfritz.equilibrium.api.EquilibriumApiHandler
+import me.wehrfritz.equilibrium.api.IrResponse
+import me.wehrfritz.equilibrium.api.Macro
+import me.wehrfritz.equilibrium.api.Scene
+import me.wehrfritz.equilibrium.api.StatusReport
+import me.wehrfritz.equilibrium.api.UserImage
+import me.wehrfritz.equilibrium.api.equilibriumJson
+
+/** Ported from `HubConnectionHandler.swift` and its `Convenience Methods/` extensions. */
+
+/** Ported from `HubConnectionHandler/HubConnectionError.swift`. */
+sealed class HubConnectionException(message: String) : Exception(message) {
+    class NoApiHandler : HubConnectionException("Couldn't access ApiHandler")
+    class InvalidInput : HubConnectionException("The given input was invalid")
+    class InvalidServerResponse : HubConnectionException("The server response was invalid or unexpected")
+}
+
+/**
+ * Swift's `@Observable` state holder becomes a plain class exposing [StateFlow]s.
+ * [apiHandlerFactory] and [scope] are injectable for tests.
+ */
+class HubConnectionHandler(
+    private val store: HubStore = InMemoryHubStore(),
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+    private val apiHandlerFactory: (DiscoveredService) -> EquilibriumApiHandler = { service ->
+        EquilibriumApiHandler(service.host, service.port)
+    },
+) {
+    private val _apiHandler = MutableStateFlow<EquilibriumApiHandler?>(null)
+    val apiHandler: StateFlow<EquilibriumApiHandler?> = _apiHandler.asStateFlow()
+
+    private val _currentSceneStatus = MutableStateFlow<StatusReport?>(null)
+    val currentSceneStatus: StateFlow<StatusReport?> = _currentSceneStatus.asStateFlow()
+
+    private val _scenes = MutableStateFlow<List<Scene>>(emptyList())
+    val scenes: StateFlow<List<Scene>> = _scenes.asStateFlow()
+
+    private val _devices = MutableStateFlow<List<Device>>(emptyList())
+    val devices: StateFlow<List<Device>> = _devices.asStateFlow()
+
+    /** Replaces Swift's `ErrorHandler.shared.handle(...)`; the UI layer collects and surfaces these. */
+    private val _errors = MutableSharedFlow<Throwable>(extraBufferCapacity = 8)
+    val errors: SharedFlow<Throwable> = _errors.asSharedFlow()
+
+    private var statusSession: DefaultClientWebSocketSession? = null
+    private var statusJob: Job? = null
+
+    init {
+        store.loadCurrentHub()?.let { service ->
+            runCatching { apiHandlerFactory(service) }.getOrNull()?.let { _apiHandler.value = it }
+        }
+    }
+
+    fun switchToHub(service: DiscoveredService) {
+        _apiHandler.value = apiHandlerFactory(service)
+        store.saveCurrentHub(service)
+    }
+
+    private fun requireApi(): EquilibriumApiHandler =
+        _apiHandler.value ?: throw HubConnectionException.NoApiHandler()
+
+    // region Scenes
+    suspend fun getScenes(): List<Scene> =
+        requireApi().getAs<List<Scene>>(ApiEndpoint.Scenes).also { _scenes.value = it }
+
+    suspend fun getScene(id: Int): Scene = requireApi().getAs(ApiEndpoint.Scene(id))
+
+    suspend fun createScene(scene: Scene): Scene = requireApi().post(ApiEndpoint.Scenes, scene)
+
+    suspend fun updateScene(scene: Scene): Scene {
+        val id = scene.id ?: throw HubConnectionException.InvalidInput()
+        return requireApi().patch(ApiEndpoint.Scene(id), scene)
+    }
+
+    suspend fun deleteScene(id: Int) = requireApi().delete(ApiEndpoint.Scene(id))
+
+    /** One-shot GET; unlike the websocket it does not update [currentSceneStatus] (matches Swift). */
+    suspend fun getCurrentStatus(): StatusReport = requireApi().getAs(ApiEndpoint.SystemStatus)
+
+    suspend fun setCurrentScene(id: Int) = requireApi().post(ApiEndpoint.SetCurrentScene(id))
+
+    suspend fun startScene(id: Int) = requireApi().post(ApiEndpoint.StartScene(id))
+
+    suspend fun stopCurrentScene() = requireApi().post(ApiEndpoint.StopCurrentScene)
+    // endregion
+
+    // region Commands
+    suspend fun getCommands(): List<Command> = requireApi().getAs(ApiEndpoint.Commands)
+    suspend fun getCommand(id: Int): Command = requireApi().getAs(ApiEndpoint.Command(id))
+    suspend fun createCommand(command: Command): Command = requireApi().post(ApiEndpoint.Commands, command)
+    suspend fun deleteCommand(id: Int) = requireApi().delete(ApiEndpoint.Command(id))
+    suspend fun sendCommand(id: Int) = requireApi().post(ApiEndpoint.SendCommand(id))
+    // endregion
+
+    // region Devices
+    /** Swift returns `Void` and caches into `self.devices`; this also returns the list for convenience. */
+    suspend fun getDevices(): List<Device> =
+        requireApi().getAs<List<Device>>(ApiEndpoint.Devices).also { _devices.value = it }
+
+    suspend fun getDevice(id: Int): Device = requireApi().getAs(ApiEndpoint.Device(id))
+    suspend fun createDevice(device: Device): Device = requireApi().post(ApiEndpoint.Devices, device)
+
+    suspend fun updateDevice(device: Device): Device {
+        val id = device.id ?: throw HubConnectionException.InvalidInput()
+        return requireApi().patch(ApiEndpoint.Device(id), device)
+    }
+
+    suspend fun deleteDevice(id: Int) = requireApi().delete(ApiEndpoint.Device(id))
+    // endregion
+
+    // region Bluetooth
+    suspend fun getBleDevices(): List<BleDevice> = requireApi().getAs(ApiEndpoint.BluetoothDevices)
+    suspend fun advertiseBle() = requireApi().post(ApiEndpoint.BluetoothStartAdvert)
+    suspend fun pairBle() = requireApi().post(ApiEndpoint.BluetoothStartPairing)
+    suspend fun connectBleDevice(address: String) = requireApi().post(ApiEndpoint.BluetoothConnect(address))
+    suspend fun disconnectBleDevices() = requireApi().post(ApiEndpoint.BluetoothDisconnect)
+    // endregion
+
+    // region Images
+    suspend fun getImages(): List<UserImage> = requireApi().getAs(ApiEndpoint.Images)
+    suspend fun getImage(id: Int): ByteArray = requireApi().get(ApiEndpoint.Image(id))
+
+    /** Swift takes a `fileURL: URL`; `commonMain` has no filesystem, so the caller supplies bytes + metadata. */
+    suspend fun uploadImage(fileName: String, contentType: String, bytes: ByteArray): UserImage =
+        requireApi().postMultipartForm(ApiEndpoint.Images, fileName, contentType, bytes)
+
+    suspend fun deleteImage(id: Int) = requireApi().delete(ApiEndpoint.Image(id))
+    // endregion
+
+    // region Macros
+    suspend fun getMacros(): List<Macro> = requireApi().getAs(ApiEndpoint.Macros)
+    suspend fun getMacro(id: Int): Macro = requireApi().getAs(ApiEndpoint.Macro(id))
+    suspend fun createMacro(macro: Macro): Macro = requireApi().post(ApiEndpoint.Macros, macro)
+
+    suspend fun updateMacro(macro: Macro): Macro {
+        val id = macro.id ?: throw HubConnectionException.InvalidInput()
+        return requireApi().patch(ApiEndpoint.Macro(id), macro)
+    }
+
+    suspend fun deleteMacro(id: Int) = requireApi().delete(ApiEndpoint.Macro(id))
+    suspend fun sendMacro(id: Int) = requireApi().post(ApiEndpoint.SendMacro(id))
+    // endregion
+
+    // region WebSockets
+    /**
+     * Opens `/ws/status` and consumes it on [scope], decoding each frame as a [StatusReport]
+     * into [currentSceneStatus]. Closes any existing status stream first; post-connection
+     * failures go to [errors]. Mirrors `connectToStatusWebsocket()`.
+     */
+    suspend fun connectToStatusWebsocket() {
+        val api = requireApi()
+        closeStatusWebsocket()
+
+        val session = api.openWebSocket(ApiEndpoint.WsStatus)
+        statusSession = session
+        statusJob = scope.launch {
+            try {
+                for (frame in session.incoming) {
+                    val text = frame.textOrNull() ?: continue
+                    _currentSceneStatus.value = equilibriumJson.decodeFromString<StatusReport>(text)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _errors.tryEmit(e)
+            }
+        }
+    }
+
+    suspend fun closeStatusWebsocket() {
+        statusJob?.cancelAndJoin()
+        statusJob = null
+        runCatching { statusSession?.close() }
+        statusSession = null
+    }
+
+    /**
+     * Opens `/ws/commands`, sends [command], then streams [IrResponse]s to [onResponse] until
+     * `DONE`/`CANCELLED` or the calling coroutine is cancelled. Mirrors `createIrCommand(command:callback:)`.
+     */
+    suspend fun createIrCommand(command: Command, onResponse: (IrResponse) -> Unit) {
+        val api = requireApi()
+        if (command.type != CommandType.IR) throw HubConnectionException.InvalidInput()
+
+        val session = api.openWebSocket(ApiEndpoint.WsCommands)
+        try {
+            session.send(Frame.Text(equilibriumJson.encodeToString(command)))
+            for (frame in session.incoming) {
+                val text = frame.textOrNull() ?: throw HubConnectionException.InvalidServerResponse()
+                val response = equilibriumJson.decodeFromString<IrResponse>(text)
+                onResponse(response)
+                if (response == IrResponse.DONE || response == IrResponse.CANCELLED) break
+            }
+        } finally {
+            runCatching { session.close() }
+        }
+    }
+    // endregion
+
+    /** Cancels the internal [scope] and any live status stream. */
+    fun dispose() {
+        scope.cancel()
+    }
+}
+
+private fun Frame.textOrNull(): String? = when (this) {
+    is Frame.Text -> readText()
+    is Frame.Binary -> readBytes().decodeToString()
+    else -> null
+}
