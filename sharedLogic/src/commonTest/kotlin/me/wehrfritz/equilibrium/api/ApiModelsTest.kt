@@ -1,6 +1,5 @@
 package me.wehrfritz.equilibrium.api
 
-import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
