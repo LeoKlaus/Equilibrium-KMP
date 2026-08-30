@@ -125,6 +125,19 @@ class HubConnectionHandlerTest {
     }
 
     @Test
+    fun testConnectionHitsInfoWithoutSelecting() = runTest {
+        val repo = HubRepository(InMemoryKeyValueStore())
+        val h = handler(repo) { json("""{"version":"0.9.5"}""") }
+
+        val info = h.testConnection(DiscoveredService(name = "H", host = "hub.local", port = 8000))
+
+        assertEquals("0.9.5", info.version)
+        assertEquals("/info", recorded.single().url.encodedPath)
+        assertNull(repo.currentHub.value)
+        assertEquals(emptyList(), repo.hubs.value)
+    }
+
+    @Test
     fun removeCurrentHubClearsSelection() {
         val repo = HubRepository(InMemoryKeyValueStore())
         val service = DiscoveredService(name = "A", host = "10.0.0.1", port = 8000)

@@ -86,6 +86,9 @@ class EquilibriumApiHandler(
     suspend inline fun <reified T> getAs(endpoint: ApiEndpoint): T =
         executeRequest(endpoint, HttpMethod.Get).body()
 
+    /** GET `/info` — the instance-side health check (see also [Companion.testConnection]). */
+    suspend fun serverInfo(): ServerInfo = getAs(ApiEndpoint.Info)
+
     // --- Swift: patch<T: Codable>(endpoint:, object:) async throws -> T ---
     suspend inline fun <reified T> patch(endpoint: ApiEndpoint, body: T): T =
         executeRequest(endpoint, HttpMethod.Patch) {

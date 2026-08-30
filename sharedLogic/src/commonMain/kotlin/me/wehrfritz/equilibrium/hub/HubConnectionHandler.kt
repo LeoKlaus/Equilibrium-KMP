@@ -28,6 +28,7 @@ import me.wehrfritz.equilibrium.api.EquilibriumApiHandler
 import me.wehrfritz.equilibrium.api.IrResponse
 import me.wehrfritz.equilibrium.api.Macro
 import me.wehrfritz.equilibrium.api.Scene
+import me.wehrfritz.equilibrium.api.ServerInfo
 import me.wehrfritz.equilibrium.api.StatusReport
 import me.wehrfritz.equilibrium.api.UserImage
 import me.wehrfritz.equilibrium.api.equilibriumJson
@@ -93,6 +94,16 @@ class HubConnectionHandler internal constructor(
     fun switchToHub(service: DiscoveredService) {
         applyHub(service)
         repository.selectHub(service)
+    }
+
+    /** Health-checks a hub (GET `/info`) without selecting it — for the "add hub" flow. */
+    suspend fun testConnection(service: DiscoveredService): ServerInfo {
+        val probe = apiHandlerFactory(service)
+        return try {
+            probe.serverInfo()
+        } finally {
+            probe.close()
+        }
     }
 
     private fun applyHub(service: DiscoveredService?) {
