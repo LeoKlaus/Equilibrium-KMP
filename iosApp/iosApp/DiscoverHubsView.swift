@@ -135,7 +135,7 @@ struct DiscoverHubsView: View {
                 onConnected()
             } catch {
                 isTestingConnection = false
-                errorHandler.handle(error, while: "Testing connection to the hub", blockUserInteraction: true)
+                errorHandler.handle(error, while: "Testing connection to the hub")
             }
         }
     }

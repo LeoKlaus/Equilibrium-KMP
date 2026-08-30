@@ -24,6 +24,7 @@ import io.ktor.http.HttpMethod
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import io.ktor.serialization.kotlinx.json.json
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
 
 /** Ported from `EquilibriumAPI/EquilibriumAPIHandler.swift`. */
@@ -79,6 +80,7 @@ class EquilibriumApiHandler(
     }
 
     // --- Swift: get(endpoint:) async throws -> Data ---
+    @Throws(CancellationException::class, Exception::class)
     suspend fun get(endpoint: ApiEndpoint): ByteArray =
         executeRequest(endpoint, HttpMethod.Get).body()
 
@@ -87,6 +89,7 @@ class EquilibriumApiHandler(
         executeRequest(endpoint, HttpMethod.Get).body()
 
     /** GET `/info` — the instance-side health check (see also [Companion.testConnection]). */
+    @Throws(CancellationException::class, Exception::class)
     suspend fun serverInfo(): ServerInfo = getAs(ApiEndpoint.Info)
 
     // --- Swift: patch<T: Codable>(endpoint:, object:) async throws -> T ---
@@ -97,6 +100,7 @@ class EquilibriumApiHandler(
         }.body()
 
     // --- Swift: post(endpoint:) async throws ---
+    @Throws(CancellationException::class, Exception::class)
     suspend fun post(endpoint: ApiEndpoint) {
         executeRequest(endpoint, HttpMethod.Post)
     }
@@ -109,6 +113,7 @@ class EquilibriumApiHandler(
         }.body()
 
     // --- Swift: delete(endpoint:) async throws ---
+    @Throws(CancellationException::class, Exception::class)
     suspend fun delete(endpoint: ApiEndpoint) {
         executeRequest(endpoint, HttpMethod.Delete)
     }
@@ -143,6 +148,7 @@ class EquilibriumApiHandler(
      * Swift returns a `URLSessionWebSocketTask`; the Ktor equivalent is an open session.
      * Caller drives `incoming` / `send` and is responsible for closing it.
      */
+    @Throws(CancellationException::class, Exception::class)
     suspend fun openWebSocket(endpoint: ApiEndpoint): DefaultClientWebSocketSession =
         client.webSocketSession { url("ws://$wsHost${endpoint.path}") }
 
@@ -172,6 +178,7 @@ class EquilibriumApiHandler(
 
     companion object {
         // --- Swift: static testConnection(host:port:) async throws -> ServerInfo ---
+        @Throws(CancellationException::class, Exception::class)
         suspend fun testConnection(
             host: String,
             port: Int,

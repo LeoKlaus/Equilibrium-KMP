@@ -1,6 +1,7 @@
 package me.wehrfritz.equilibrium.hub
 
 import io.ktor.client.plugins.websocket.DefaultClientWebSocketSession
+import io.ktor.serialization.JsonConvertException
 import io.ktor.websocket.Frame
 import io.ktor.websocket.close
 import io.ktor.websocket.readBytes
@@ -19,11 +20,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.serialization.SerializationException
 import me.wehrfritz.equilibrium.api.ApiEndpoint
 import me.wehrfritz.equilibrium.api.BleDevice
 import me.wehrfritz.equilibrium.api.Command
 import me.wehrfritz.equilibrium.api.CommandType
 import me.wehrfritz.equilibrium.api.Device
+import me.wehrfritz.equilibrium.api.EquilibriumApiException
 import me.wehrfritz.equilibrium.api.EquilibriumApiHandler
 import me.wehrfritz.equilibrium.api.IrResponse
 import me.wehrfritz.equilibrium.api.Macro
@@ -37,6 +40,11 @@ import me.wehrfritz.equilibrium.api.equilibriumJson
 
 private val defaultApiHandlerFactory: (DiscoveredService) -> EquilibriumApiHandler =
     { service -> EquilibriumApiHandler(service.host, service.port) }
+
+// Every Swift-facing `suspend fun` below carries `@Throws(CancellationException::class,
+// Exception::class)` so its exceptions cross the Kotlin/Native → Swift boundary as a
+// catchable `NSError` instead of terminating the process. `CancellationException` is
+// listed first so coroutine cancellation still surfaces as Swift cancellation.
 
 /** Ported from `HubConnectionHandler/HubConnectionError.swift`. */
 sealed class HubConnectionException(message: String) : Exception(message) {
@@ -97,10 +105,15 @@ class HubConnectionHandler internal constructor(
     }
 
     /** Health-checks a hub (GET `/info`) without selecting it — for the "add hub" flow. */
+    @Throws(CancellationException::class, Exception::class)
     suspend fun testConnection(service: DiscoveredService): ServerInfo {
         val probe = apiHandlerFactory(service)
         return try {
             probe.serverInfo()
+        } catch (e: JsonConvertException) {
+            throw EquilibriumApiException.NoValidServerResponse()
+        } catch (e: SerializationException) {
+            throw EquilibriumApiException.NoValidServerResponse()
         } finally {
             probe.close()
         }
@@ -118,84 +131,131 @@ class HubConnectionHandler internal constructor(
         _apiHandler.value ?: throw HubConnectionException.NoApiHandler()
 
     // region Scenes
+    @Throws(CancellationException::class, Exception::class)
     suspend fun getScenes(): List<Scene> =
         requireApi().getAs<List<Scene>>(ApiEndpoint.Scenes).also { _scenes.value = it }
 
+    @Throws(CancellationException::class, Exception::class)
     suspend fun getScene(id: Int): Scene = requireApi().getAs(ApiEndpoint.Scene(id))
 
+    @Throws(CancellationException::class, Exception::class)
     suspend fun createScene(scene: Scene): Scene = requireApi().post(ApiEndpoint.Scenes, scene)
 
+    @Throws(CancellationException::class, Exception::class)
     suspend fun updateScene(scene: Scene): Scene {
         val id = scene.id ?: throw HubConnectionException.InvalidInput()
         return requireApi().patch(ApiEndpoint.Scene(id), scene)
     }
 
+    @Throws(CancellationException::class, Exception::class)
     suspend fun deleteScene(id: Int) = requireApi().delete(ApiEndpoint.Scene(id))
 
     /** One-shot GET; unlike the websocket it does not update [currentSceneStatus] (matches Swift). */
+    @Throws(CancellationException::class, Exception::class)
     suspend fun getCurrentStatus(): StatusReport = requireApi().getAs(ApiEndpoint.SystemStatus)
 
+    @Throws(CancellationException::class, Exception::class)
     suspend fun setCurrentScene(id: Int) = requireApi().post(ApiEndpoint.SetCurrentScene(id))
 
+    @Throws(CancellationException::class, Exception::class)
     suspend fun startScene(id: Int) = requireApi().post(ApiEndpoint.StartScene(id))
 
+    @Throws(CancellationException::class, Exception::class)
     suspend fun stopCurrentScene() = requireApi().post(ApiEndpoint.StopCurrentScene)
     // endregion
 
     // region Commands
+    @Throws(CancellationException::class, Exception::class)
     suspend fun getCommands(): List<Command> = requireApi().getAs(ApiEndpoint.Commands)
+
+    @Throws(CancellationException::class, Exception::class)
     suspend fun getCommand(id: Int): Command = requireApi().getAs(ApiEndpoint.Command(id))
+
+    @Throws(CancellationException::class, Exception::class)
     suspend fun createCommand(command: Command): Command = requireApi().post(ApiEndpoint.Commands, command)
+
+    @Throws(CancellationException::class, Exception::class)
     suspend fun deleteCommand(id: Int) = requireApi().delete(ApiEndpoint.Command(id))
+
+    @Throws(CancellationException::class, Exception::class)
     suspend fun sendCommand(id: Int) = requireApi().post(ApiEndpoint.SendCommand(id))
     // endregion
 
     // region Devices
     /** Swift returns `Void` and caches into `self.devices`; this also returns the list for convenience. */
+    @Throws(CancellationException::class, Exception::class)
     suspend fun getDevices(): List<Device> =
         requireApi().getAs<List<Device>>(ApiEndpoint.Devices).also { _devices.value = it }
 
+    @Throws(CancellationException::class, Exception::class)
     suspend fun getDevice(id: Int): Device = requireApi().getAs(ApiEndpoint.Device(id))
+
+    @Throws(CancellationException::class, Exception::class)
     suspend fun createDevice(device: Device): Device = requireApi().post(ApiEndpoint.Devices, device)
 
+    @Throws(CancellationException::class, Exception::class)
     suspend fun updateDevice(device: Device): Device {
         val id = device.id ?: throw HubConnectionException.InvalidInput()
         return requireApi().patch(ApiEndpoint.Device(id), device)
     }
 
+    @Throws(CancellationException::class, Exception::class)
     suspend fun deleteDevice(id: Int) = requireApi().delete(ApiEndpoint.Device(id))
     // endregion
 
     // region Bluetooth
+    @Throws(CancellationException::class, Exception::class)
     suspend fun getBleDevices(): List<BleDevice> = requireApi().getAs(ApiEndpoint.BluetoothDevices)
+
+    @Throws(CancellationException::class, Exception::class)
     suspend fun advertiseBle() = requireApi().post(ApiEndpoint.BluetoothStartAdvert)
+
+    @Throws(CancellationException::class, Exception::class)
     suspend fun pairBle() = requireApi().post(ApiEndpoint.BluetoothStartPairing)
+
+    @Throws(CancellationException::class, Exception::class)
     suspend fun connectBleDevice(address: String) = requireApi().post(ApiEndpoint.BluetoothConnect(address))
+
+    @Throws(CancellationException::class, Exception::class)
     suspend fun disconnectBleDevices() = requireApi().post(ApiEndpoint.BluetoothDisconnect)
     // endregion
 
     // region Images
+    @Throws(CancellationException::class, Exception::class)
     suspend fun getImages(): List<UserImage> = requireApi().getAs(ApiEndpoint.Images)
+
+    @Throws(CancellationException::class, Exception::class)
     suspend fun getImage(id: Int): ByteArray = requireApi().get(ApiEndpoint.Image(id))
 
     /** Swift takes a `fileURL: URL`; `commonMain` has no filesystem, so the caller supplies bytes + metadata. */
+    @Throws(CancellationException::class, Exception::class)
     suspend fun uploadImage(fileName: String, contentType: String, bytes: ByteArray): UserImage =
         requireApi().postMultipartForm(ApiEndpoint.Images, fileName, contentType, bytes)
 
+    @Throws(CancellationException::class, Exception::class)
     suspend fun deleteImage(id: Int) = requireApi().delete(ApiEndpoint.Image(id))
     // endregion
 
     // region Macros
+    @Throws(CancellationException::class, Exception::class)
     suspend fun getMacros(): List<Macro> = requireApi().getAs(ApiEndpoint.Macros)
+
+    @Throws(CancellationException::class, Exception::class)
     suspend fun getMacro(id: Int): Macro = requireApi().getAs(ApiEndpoint.Macro(id))
+
+    @Throws(CancellationException::class, Exception::class)
     suspend fun createMacro(macro: Macro): Macro = requireApi().post(ApiEndpoint.Macros, macro)
 
+    @Throws(CancellationException::class, Exception::class)
     suspend fun updateMacro(macro: Macro): Macro {
         val id = macro.id ?: throw HubConnectionException.InvalidInput()
         return requireApi().patch(ApiEndpoint.Macro(id), macro)
     }
 
+    @Throws(CancellationException::class, Exception::class)
     suspend fun deleteMacro(id: Int) = requireApi().delete(ApiEndpoint.Macro(id))
+
+    @Throws(CancellationException::class, Exception::class)
     suspend fun sendMacro(id: Int) = requireApi().post(ApiEndpoint.SendMacro(id))
     // endregion
 
@@ -205,6 +265,7 @@ class HubConnectionHandler internal constructor(
      * into [currentSceneStatus]. Closes any existing status stream first; post-connection
      * failures go to [errors]. Mirrors `connectToStatusWebsocket()`.
      */
+    @Throws(CancellationException::class, Exception::class)
     suspend fun connectToStatusWebsocket() {
         val api = requireApi()
         closeStatusWebsocket()
@@ -225,6 +286,7 @@ class HubConnectionHandler internal constructor(
         }
     }
 
+    @Throws(CancellationException::class, Exception::class)
     suspend fun closeStatusWebsocket() {
         statusJob?.cancelAndJoin()
         statusJob = null
@@ -236,6 +298,7 @@ class HubConnectionHandler internal constructor(
      * Opens `/ws/commands`, sends [command], then streams [IrResponse]s to [onResponse] until
      * `DONE`/`CANCELLED` or the calling coroutine is cancelled. Mirrors `createIrCommand(command:callback:)`.
      */
+    @Throws(CancellationException::class, Exception::class)
     suspend fun createIrCommand(command: Command, onResponse: (IrResponse) -> Unit) {
         val api = requireApi()
         if (command.type != CommandType.IR) throw HubConnectionException.InvalidInput()
