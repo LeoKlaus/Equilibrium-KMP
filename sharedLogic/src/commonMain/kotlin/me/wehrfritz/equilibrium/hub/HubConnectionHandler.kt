@@ -60,6 +60,10 @@ class HubConnectionHandler internal constructor(
     private val _apiHandler = MutableStateFlow<EquilibriumApiHandler?>(null)
     val apiHandler: StateFlow<EquilibriumApiHandler?> = _apiHandler.asStateFlow()
 
+    /** The hub currently in use — restored from [HubStore] on init, updated by [switchToHub]. */
+    private val _currentHub = MutableStateFlow<DiscoveredService?>(null)
+    val currentHub: StateFlow<DiscoveredService?> = _currentHub.asStateFlow()
+
     private val _currentSceneStatus = MutableStateFlow<StatusReport?>(null)
     val currentSceneStatus: StateFlow<StatusReport?> = _currentSceneStatus.asStateFlow()
 
@@ -78,12 +82,16 @@ class HubConnectionHandler internal constructor(
 
     init {
         store.loadCurrentHub()?.let { service ->
-            runCatching { apiHandlerFactory(service) }.getOrNull()?.let { _apiHandler.value = it }
+            runCatching { apiHandlerFactory(service) }.getOrNull()?.let {
+                _apiHandler.value = it
+                _currentHub.value = service
+            }
         }
     }
 
     fun switchToHub(service: DiscoveredService) {
         _apiHandler.value = apiHandlerFactory(service)
+        _currentHub.value = service
         store.saveCurrentHub(service)
     }
 

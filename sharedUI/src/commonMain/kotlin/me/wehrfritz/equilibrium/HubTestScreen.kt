@@ -20,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,6 +33,8 @@ import kotlinx.coroutines.launch
 import me.wehrfritz.equilibrium.hub.DiscoveredService
 import me.wehrfritz.equilibrium.hub.HubConnectionHandler
 import me.wehrfritz.equilibrium.hub.HubDiscovery
+import me.wehrfritz.equilibrium.hub.HubStore
+import me.wehrfritz.equilibrium.hub.InMemoryHubStore
 import me.wehrfritz.equilibrium.hub.NoOpHubDiscovery
 
 /**
@@ -40,10 +43,14 @@ import me.wehrfritz.equilibrium.hub.NoOpHubDiscovery
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HubTestScreen(discovery: HubDiscovery = NoOpHubDiscovery()) {
+fun HubTestScreen(
+    discovery: HubDiscovery = NoOpHubDiscovery(),
+    store: HubStore = InMemoryHubStore(),
+) {
     MaterialTheme {
         val scope = rememberCoroutineScope()
-        val hub = remember { HubConnectionHandler() }
+        val hub = remember { HubConnectionHandler(store) }
+        val currentHub by hub.currentHub.collectAsState()
 
         var services by remember { mutableStateOf<List<DiscoveredService>>(emptyList()) }
         var discoveryError by remember { mutableStateOf<String?>(null) }
@@ -81,6 +88,14 @@ fun HubTestScreen(discovery: HubDiscovery = NoOpHubDiscovery()) {
                 modifier = Modifier.fillMaxSize().padding(insets).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                item {
+                    Text(
+                        currentHub?.let { "Saved hub: ${it.name} (${it.host}:${it.port})" }
+                            ?: "Saved hub: none",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
                 item { Text("Discovered hubs", style = MaterialTheme.typography.titleSmall) }
                 if (services.isEmpty()) {
                     item { Text("Searching…", style = MaterialTheme.typography.bodyMedium) }

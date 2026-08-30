@@ -5,16 +5,21 @@ import SwiftUI
 struct HubTestView: View {
 
     @StateObject private var discovery = BonjourHubDiscovery()
-    @State private var hub = HubConnectionHandler()
+    @State private var hub = HubConnectionHandler(store: AppleHubStore())
 
     @State private var manualHost = ""
     @State private var manualPort = "8000"
     @State private var status = "Idle"
     @State private var busy = false
+    @State private var savedHub = "none"
 
     var body: some View {
         NavigationStack {
             List {
+                Section("Saved hub") {
+                    Text(savedHub).font(.callout)
+                }
+
                 Section("Discovered hubs") {
                     if discovery.services.isEmpty {
                         Label("Searching…", systemImage: "antenna.radiowaves.left.and.right")
@@ -68,6 +73,7 @@ struct HubTestView: View {
             .navigationTitle("Hub Connection Test")
         }
         .onAppear {
+            refreshSavedHub()
             discovery.start(onServices: { _ in }, onError: { _ in })
         }
         .onDisappear {
@@ -75,10 +81,19 @@ struct HubTestView: View {
         }
     }
 
+    private func refreshSavedHub() {
+        if let s = hub.currentHub.value as? DiscoveredService {
+            savedHub = "\(s.name) — \(s.host):\(s.port)"
+        } else {
+            savedHub = "none"
+        }
+    }
+
     private func connect(to service: DiscoveredService) {
         busy = true
         status = "Connecting to \(service.host):\(service.port)…"
         hub.switchToHub(service: service)
+        refreshSavedHub()
         Task {
             do {
                 let scenes = try await hub.getScenes()
