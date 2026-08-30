@@ -1,14 +1,19 @@
+import SharedLogic
 import SwiftUI
 import EasyErrorHandling
 
 @main
 struct iOSApp: App {
 
-    @State private var deps = AppDependencies()
-
+    @State private var session: HubSession
     @State private var tappedErrorToast: ErrorToast?
-    
-    var body: some Scene {
+
+    init() {
+        let repository = HubRepository(store: AppleKeyValueStore(suiteName: nil))
+        _session = State(initialValue: HubSession(repository: repository))
+    }
+
+    var body: some SwiftUI.Scene {
         WindowGroup {
             RootView()
                 .withErrorHandling {
@@ -17,8 +22,7 @@ struct iOSApp: App {
                 .sheet(item: self.$tappedErrorToast) { tappedToast in
                     ErrorHandlingSheet(toast: tappedToast)
                 }
-                .environment(deps)
-                .environment(deps.session)
+                .environment(session)
         }
     }
 }

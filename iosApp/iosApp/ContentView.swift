@@ -11,43 +11,44 @@ struct ContentView: View {
 
     var body: some View {
         Group {
-            if #available(iOS 26.1, macOS 26.0, *) {
+            if #available(iOS 26.1, macOS 26.1, *) {
                 TabView {
-                    Tab("Scenes", systemImage: "tv") {
-                        ScenesView()
-                    }
-                    Tab("Devices", systemImage: "cpu") {
-                        DevicesView()
-                    }
-                    Tab("Settings", systemImage: "gear") {
-                        SettingsView()
-                    }
+                    Tab("Scenes", systemImage: "tv") { ScenesView() }
+                    Tab("Devices", systemImage: "cpu") { DevicesView() }
+                    Tab("Settings", systemImage: "gear") { SettingsView() }
                 }
-                .tabViewBottomAccessory(isEnabled: self.session.currentSceneStatus?.currentScene != nil) {
+                #if os(iOS)
+                .tabViewBottomAccessory(isEnabled: session.currentSceneStatus?.currentScene != nil) {
                     CurrentSceneQuickSettings()
                 }
+                #else
+                .tabViewStyle(.sidebarAdaptable)
+                .overlay(alignment: .bottom) {
+                    CurrentSceneQuickSettings()
+                        .padding(.vertical)
+                        .background(.thinMaterial)
+                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                        .padding()
+                        .frame(height: 45)
+                        .offset(y: -60)
+                        .shadow(radius: 10)
+                        .transition(.move(edge: .bottom))
+                }
+                #endif
             } else {
                 TabView {
                     ScenesView()
-                        .tabItem {
-                            Label("Scenes", systemImage: "tv")
-                        }
-                    
+                        .tabItem { Label("Scenes", systemImage: "tv") }
                     DevicesView()
-                        .tabItem {
-                            Label("Devices", systemImage: "cpu")
-                        }
-                    
+                        .tabItem { Label("Devices", systemImage: "cpu") }
                     SettingsView()
-                        .tabItem {
-                            Label("Settings", systemImage: "gear")
-                        }
+                        .tabItem { Label("Settings", systemImage: "gear") }
                 }
                 .overlay(alignment: .bottom) {
                     CurrentSceneQuickSettings()
                         .padding(.vertical)
                         .background(.thinMaterial)
-                        .cornerRadius(10)
+                        .clipShape(RoundedRectangle(cornerRadius: 10))
                         .padding()
                         .frame(height: 45)
                         .offset(y: -60)

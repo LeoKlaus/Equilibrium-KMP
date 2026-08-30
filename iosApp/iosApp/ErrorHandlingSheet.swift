@@ -9,9 +9,7 @@ import SwiftUI
 import EasyErrorHandling
 
 struct ErrorHandlingSheet: View {
-    
-    @Environment(AppDependencies.self) var appDependencies
-    
+
     let toast: ErrorToast
     
     var body: some View {
@@ -42,5 +40,4 @@ struct ErrorHandlingSheet: View {
             performedTask: "loading something"
         )
     )
-    .environment(AppDependencies())
 }

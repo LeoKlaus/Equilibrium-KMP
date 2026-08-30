@@ -1,25 +1,31 @@
 import Observation
 import SharedLogic
 
-/// SwiftUI-facing wrapper around the shared `HubConnectionHandler`.
+/// The single SwiftUI-facing facade over the shared hub layer.
 ///
-/// The Kotlin handler exposes `SkieSwiftStateFlow`s; SwiftUI wants plain observable
-/// properties. `observe()` (driven from a long-lived `.task {}`) keeps these mirrored,
-/// and the action methods are thin `async throws` pass-throughs.
+/// Owns the `HubRepository` (hub inventory + selection + persistence) and its
+/// `HubConnectionHandler` (the live connection to the current hub). Those Kotlin
+/// objects expose `SkieSwiftStateFlow`s; `observe()` — driven from a long-lived
+/// `.task {}` — mirrors them into plain `@Observable` properties. Action methods are
+/// thin `async throws` pass-throughs. No view needs the repository or handler directly.
 @MainActor
 @Observable
 final class HubSession {
 
+    private let repository: HubRepository
     private let handler: HubConnectionHandler
 
+    private(set) var savedHubs: [DiscoveredService] = []
     private(set) var currentHub: DiscoveredService?
     private(set) var currentSceneStatus: StatusReport?
     private(set) var scenes: [Scene] = []
     private(set) var devices: [Device] = []
 
-    init(handler: HubConnectionHandler) {
-        self.handler = handler
-        self.currentHub = handler.currentHub.value
+    init(repository: HubRepository) {
+        self.repository = repository
+        self.handler = HubConnectionHandler(repository: repository)
+        self.savedHubs = repository.hubs.value
+        self.currentHub = repository.currentHub.value
         self.currentSceneStatus = handler.currentSceneStatus.value
         self.scenes = handler.scenes.value
         self.devices = handler.devices.value
@@ -27,11 +33,12 @@ final class HubSession {
 
     /// Mirrors the shared flows into the observable properties until the calling task is cancelled.
     func observe() async {
-        async let a: Void = mirror(handler.currentHub) { self.currentHub = $0 }
-        async let b: Void = mirror(handler.currentSceneStatus) { self.currentSceneStatus = $0 }
-        async let c: Void = mirror(handler.scenes) { self.scenes = $0 }
-        async let d: Void = mirror(handler.devices) { self.devices = $0 }
-        _ = await (a, b, c, d)
+        async let hubs: Void = mirror(repository.hubs) { self.savedHubs = $0 }
+        async let hub: Void = mirror(repository.currentHub) { self.currentHub = $0 }
+        async let status: Void = mirror(handler.currentSceneStatus) { self.currentSceneStatus = $0 }
+        async let scenes: Void = mirror(handler.scenes) { self.scenes = $0 }
+        async let devices: Void = mirror(handler.devices) { self.devices = $0 }
+        _ = await (hubs, hub, status, scenes, devices)
     }
 
     private func mirror<S: AsyncSequence>(
@@ -45,14 +52,27 @@ final class HubSession {
         }
     }
 
-    // MARK: - Hub selection
+    // MARK: - Hub inventory
 
     func testConnection(_ service: DiscoveredService) async throws -> ServerInfo {
         try await handler.testConnection(service: service)
     }
 
+    /// Selects [service] as the current hub (adding it to the inventory) and connects.
     func switchToHub(_ service: DiscoveredService) {
         handler.switchToHub(service: service)
+    }
+
+    func addHub(_ service: DiscoveredService) {
+        repository.addHub(service: service)
+    }
+
+    func removeHub(_ service: DiscoveredService) {
+        repository.removeHub(service: service)
+    }
+
+    func clearCurrentHub() {
+        repository.clearCurrent()
     }
 
     // MARK: - Status websocket
