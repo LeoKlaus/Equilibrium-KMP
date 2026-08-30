@@ -2,17 +2,19 @@ import SharedLogic
 import SwiftUI
 import EasyErrorHandling
 
-/// Lean port of `Scenes/ScenesView.swift` — list + start/stop. Detail / create /
-/// edit screens (`SceneDetailView`, `CreateSceneView`, `SceneListItem`) are TODO.
+/// Ported from `Scenes/ScenesView.swift` — the scene list with pull-to-refresh,
+/// an empty state, a context menu (start / stop / edit) and a creation sheet.
 struct ScenesView: View {
 
     @Environment(HubSession.self) private var session
     @EnvironmentObject private var errorHandler: ErrorHandler
 
+    @State private var navigationPath = NavigationPath()
     @State private var isLoading = true
+    @State private var showSceneCreationSheet = false
 
     @Sendable
-    private func load() async {
+    private func getScenes() async {
         isLoading = true
         do {
             try await session.loadScenes()
@@ -22,7 +24,7 @@ struct ScenesView: View {
         isLoading = false
     }
 
-    private func start(_ scene: SharedLogic.Scene) {
+    private func startScene(_ scene: SharedLogic.Scene) {
         guard let id = scene.id else {
             errorHandler.handle("Scene \(scene.name ?? "") has no ID", while: "starting scene")
             return
@@ -36,7 +38,7 @@ struct ScenesView: View {
         }
     }
 
-    private func stop() {
+    private func stopScene() {
         Task {
             do {
                 try await session.stopCurrentScene()
@@ -47,43 +49,61 @@ struct ScenesView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $navigationPath) {
             List {
                 if session.scenes.isEmpty {
                     if isLoading {
                         Label { Text("Loading scenes...") } icon: { ProgressView() }
                     } else {
                         Text("No scenes found.")
+                        Button {
+                            showSceneCreationSheet = true
+                        } label: {
+                            Label("Create one now?", systemImage: "plus")
+                        }
                     }
                 }
                 ForEach(session.scenes, id: \.self) { scene in
-                    let isCurrent = session.currentSceneStatus?.currentScene == scene
-                    HStack {
-                        Text(scene.name ?? "Untitled Scene")
-                        Spacer()
-                        if isCurrent {
-                            Image(systemName: "play.circle.fill")
-                                .foregroundStyle(.green)
-                        }
+                    NavigationLink(destination: SceneDetailView(scene: scene)) {
+                        SceneListItem(scene: scene)
                     }
                     .contextMenu {
-                        if isCurrent {
-                            Button(role: .destructive, action: stop) {
+                        if session.currentSceneStatus?.currentScene == scene {
+                            Button(role: .destructive, action: stopScene) {
                                 Label("Stop \(scene.name ?? "Scene")", systemImage: "poweroff")
                             }
                         } else {
                             Button {
-                                start(scene)
+                                startScene(scene)
                             } label: {
                                 Label("Start \(scene.name ?? "Scene")", systemImage: "power")
                             }
+                        }
+                        Divider()
+                        NavigationLink(destination: CreateSceneView(scene: scene)) {
+                            Label("Edit \(scene.name ?? "Scene")", systemImage: "pencil")
                         }
                     }
                 }
             }
             .navigationTitle("Scenes")
-            .task(load)
-            .refreshable(action: load)
+            .toolbarTitleDisplayMode(.inlineLarge)
+            .task(getScenes)
+            .refreshable(action: getScenes)
+            .sheet(isPresented: $showSceneCreationSheet) {
+                NavigationStack {
+                    CreateSceneView()
+                }
+            }
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        showSceneCreationSheet = true
+                    } label: {
+                        Label("Add Scene", systemImage: "plus")
+                    }
+                }
+            }
         }
     }
 }

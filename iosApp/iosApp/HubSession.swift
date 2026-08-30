@@ -1,3 +1,4 @@
+import Foundation
 import Observation
 import SharedLogic
 
@@ -90,9 +91,33 @@ final class HubSession {
     @discardableResult
     func loadScenes() async throws -> [Scene] { try await handler.getScenes() }
 
+    func scene(_ id: Int32) async throws -> Scene { try await handler.getScene(id: id) }
+
+    @discardableResult
+    func createScene(_ scene: Scene) async throws -> Scene { try await handler.createScene(scene: scene) }
+
+    @discardableResult
+    func updateScene(_ scene: Scene) async throws -> Scene { try await handler.updateScene(scene: scene) }
+
+    func deleteScene(_ id: Int32) async throws { try await handler.deleteScene(id: id) }
+
     func startScene(_ id: Int32) async throws { try await handler.startScene(id: id) }
     func stopCurrentScene() async throws { try await handler.stopCurrentScene() }
     func setCurrentScene(_ id: Int32) async throws { try await handler.setCurrentScene(id: id) }
+
+    // MARK: - Macros
+
+    @discardableResult
+    func loadMacros() async throws -> [Macro] { try await handler.getMacros() }
+
+    func sendMacro(_ id: Int32) async throws { try await handler.sendMacro(id: id) }
+
+    // MARK: - Images
+
+    /// Fetches the raw bytes for [id] and bridges the Kotlin `ByteArray` to `Data`.
+    func imageData(_ id: Int32) async throws -> Data {
+        try await handler.getImage(id: id).toData()
+    }
 
     // MARK: - Devices
 

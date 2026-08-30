@@ -9,6 +9,7 @@ struct DevicesView: View {
                     .foregroundStyle(.secondary)
             }
             .navigationTitle("Devices")
+            .toolbarTitleDisplayMode(.inlineLarge)
         }
     }
 }
