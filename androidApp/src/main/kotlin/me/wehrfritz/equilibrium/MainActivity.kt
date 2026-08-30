@@ -5,19 +5,20 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import me.wehrfritz.equilibrium.hub.AndroidHubDiscovery
-import me.wehrfritz.equilibrium.hub.AndroidHubStore
+import me.wehrfritz.equilibrium.hub.HubRepository
+import me.wehrfritz.equilibrium.storage.AndroidKeyValueStore
 
 class MainActivity : ComponentActivity() {
 
     private val discovery by lazy { AndroidHubDiscovery(applicationContext) }
-    private val store by lazy { AndroidHubStore(applicationContext) }
+    private val repository by lazy { HubRepository(AndroidKeyValueStore(applicationContext)) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
 
         setContent {
-            HubTestScreen(discovery = discovery, store = store)
+            HubTestScreen(discovery = discovery, repository = repository)
         }
     }
 }

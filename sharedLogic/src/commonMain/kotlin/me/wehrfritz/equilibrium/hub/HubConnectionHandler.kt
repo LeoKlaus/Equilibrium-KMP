@@ -46,23 +46,23 @@ sealed class HubConnectionException(message: String) : Exception(message) {
 
 /**
  * Swift's `@Observable` state holder becomes a plain class exposing [StateFlow]s.
- * The primary constructor ([apiHandlerFactory], [scope]) is `internal` for tests; Swift/ObjC
- * callers use the no-arg or `HubStore`-only secondary constructors.
+ * The primary constructor ([apiHandlerFactory], [scope]) is `internal` for tests;
+ * Swift/ObjC callers use `HubConnectionHandler(repository)`.
  */
 class HubConnectionHandler internal constructor(
-    private val store: HubStore,
+    private val repository: HubRepository,
     private val apiHandlerFactory: (DiscoveredService) -> EquilibriumApiHandler,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
 ) {
-    constructor() : this(InMemoryHubStore(), defaultApiHandlerFactory)
+    constructor(repository: HubRepository) : this(repository, defaultApiHandlerFactory)
 
-    constructor(store: HubStore) : this(store, defaultApiHandlerFactory)
-    private val _apiHandler = MutableStateFlow<EquilibriumApiHandler?>(null)
+    /** The active hub — mirrors [HubRepository.currentHub]. */
+    val currentHub: StateFlow<DiscoveredService?> get() = repository.currentHub
+
+    private var activeHubId: String? = repository.currentHub.value?.id
+
+    private val _apiHandler = MutableStateFlow(makeHandler(repository.currentHub.value))
     val apiHandler: StateFlow<EquilibriumApiHandler?> = _apiHandler.asStateFlow()
-
-    /** The hub currently in use — restored from [HubStore] on init, updated by [switchToHub]. */
-    private val _currentHub = MutableStateFlow<DiscoveredService?>(null)
-    val currentHub: StateFlow<DiscoveredService?> = _currentHub.asStateFlow()
 
     private val _currentSceneStatus = MutableStateFlow<StatusReport?>(null)
     val currentSceneStatus: StateFlow<StatusReport?> = _currentSceneStatus.asStateFlow()
@@ -81,19 +81,27 @@ class HubConnectionHandler internal constructor(
     private var statusJob: Job? = null
 
     init {
-        store.loadCurrentHub()?.let { service ->
-            runCatching { apiHandlerFactory(service) }.getOrNull()?.let {
-                _apiHandler.value = it
-                _currentHub.value = service
+        // React to the current hub being changed elsewhere (e.g. a hub-list screen).
+        scope.launch {
+            repository.currentHub.collect { service ->
+                if (service?.id != activeHubId) applyHub(service)
             }
         }
     }
 
+    /** Selects [service] as the current hub (persisted via the repository) and connects. */
     fun switchToHub(service: DiscoveredService) {
-        _apiHandler.value = apiHandlerFactory(service)
-        _currentHub.value = service
-        store.saveCurrentHub(service)
+        applyHub(service)
+        repository.selectHub(service)
     }
+
+    private fun applyHub(service: DiscoveredService?) {
+        activeHubId = service?.id
+        _apiHandler.value = makeHandler(service)
+    }
+
+    private fun makeHandler(service: DiscoveredService?): EquilibriumApiHandler? =
+        service?.let { runCatching { apiHandlerFactory(it) }.getOrNull() }
 
     private fun requireApi(): EquilibriumApiHandler =
         _apiHandler.value ?: throw HubConnectionException.NoApiHandler()

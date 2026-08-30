@@ -2,6 +2,7 @@ package me.wehrfritz.equilibrium
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -17,6 +18,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -26,6 +28,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -33,24 +36,24 @@ import kotlinx.coroutines.launch
 import me.wehrfritz.equilibrium.hub.DiscoveredService
 import me.wehrfritz.equilibrium.hub.HubConnectionHandler
 import me.wehrfritz.equilibrium.hub.HubDiscovery
-import me.wehrfritz.equilibrium.hub.HubStore
-import me.wehrfritz.equilibrium.hub.InMemoryHubStore
+import me.wehrfritz.equilibrium.hub.HubRepository
 import me.wehrfritz.equilibrium.hub.NoOpHubDiscovery
 
 /**
  * Compose counterpart of the SwiftUI `HubTestView`: mDNS discovery + a manual
- * host/port form, tapping a hub runs the shared [HubConnectionHandler].
+ * host/port form; the [HubRepository] keeps the saved-hub inventory and selection.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HubTestScreen(
     discovery: HubDiscovery = NoOpHubDiscovery(),
-    store: HubStore = InMemoryHubStore(),
+    repository: HubRepository = HubRepository(),
 ) {
     MaterialTheme {
         val scope = rememberCoroutineScope()
-        val hub = remember { HubConnectionHandler(store) }
+        val hub = remember { HubConnectionHandler(repository) }
         val currentHub by hub.currentHub.collectAsState()
+        val savedHubs by repository.hubs.collectAsState()
 
         var services by remember { mutableStateOf<List<DiscoveredService>>(emptyList()) }
         var discoveryError by remember { mutableStateOf<String?>(null) }
@@ -90,28 +93,44 @@ fun HubTestScreen(
             ) {
                 item {
                     Text(
-                        currentHub?.let { "Saved hub: ${it.name} (${it.host}:${it.port})" }
-                            ?: "Saved hub: none",
-                        style = MaterialTheme.typography.bodySmall,
+                        currentHub?.let { "Current hub: ${it.name} (${it.host}:${it.port})" }
+                            ?: "Current hub: none",
+                        style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.primary,
                     )
                 }
+
+                item { Text("Saved hubs", style = MaterialTheme.typography.titleSmall) }
+                if (savedHubs.isEmpty()) {
+                    item { Text("None saved yet", style = MaterialTheme.typography.bodyMedium) }
+                }
+                items(savedHubs, key = { "saved-${it.id}" }) { svc ->
+                    Card(onClick = { connect(svc) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(start = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f).padding(vertical = 16.dp)) {
+                                Text(svc.name, style = MaterialTheme.typography.bodyLarge)
+                                Text("${svc.host}:${svc.port}", style = MaterialTheme.typography.bodySmall)
+                            }
+                            TextButton(onClick = { repository.removeHub(svc) }, enabled = !busy) {
+                                Text("Remove")
+                            }
+                        }
+                    }
+                }
+
+                item { HorizontalDivider() }
                 item { Text("Discovered hubs", style = MaterialTheme.typography.titleSmall) }
                 if (services.isEmpty()) {
                     item { Text("Searching…", style = MaterialTheme.typography.bodyMedium) }
                 }
-                items(services, key = { it.id }) { svc ->
-                    Card(
-                        onClick = { connect(svc) },
-                        enabled = !busy,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
+                items(services, key = { "found-${it.id}" }) { svc ->
+                    Card(onClick = { connect(svc) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(16.dp)) {
                             Text(svc.name, style = MaterialTheme.typography.bodyLarge)
-                            Text(
-                                "${svc.host}:${svc.port}",
-                                style = MaterialTheme.typography.bodySmall,
-                            )
+                            Text("${svc.host}:${svc.port}", style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }
@@ -159,7 +178,14 @@ fun HubTestScreen(
                 item { Text("Result", style = MaterialTheme.typography.titleSmall) }
                 item {
                     if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                    Text(status, color = if (status.startsWith("❌")) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+                    Text(
+                        status,
+                        color = if (status.startsWith("❌")) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        },
+                    )
                 }
             }
         }

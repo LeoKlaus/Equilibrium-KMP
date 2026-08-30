@@ -13,6 +13,7 @@ import kotlinx.coroutines.test.runTest
 import me.wehrfritz.equilibrium.api.EquilibriumApiHandler
 import me.wehrfritz.equilibrium.api.Scene
 import me.wehrfritz.equilibrium.api.equilibriumHttpClient
+import me.wehrfritz.equilibrium.storage.InMemoryKeyValueStore
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -23,10 +24,11 @@ class HubConnectionHandlerTest {
 
     private val recorded = mutableListOf<HttpRequestData>()
 
-    private fun handlerWithHub(
+    private fun handler(
+        repository: HubRepository,
         respond: MockRequestHandleScope.(HttpRequestData) -> HttpResponseData,
     ): HubConnectionHandler = HubConnectionHandler(
-        store = InMemoryHubStore(DiscoveredService(name = "Hub", host = "hub.local", port = 8000)),
+        repository = repository,
         apiHandlerFactory = { service ->
             EquilibriumApiHandler(
                 service.host,
@@ -36,81 +38,101 @@ class HubConnectionHandlerTest {
         },
     )
 
+    private fun repoWithSelectedHub(): HubRepository = HubRepository(InMemoryKeyValueStore()).apply {
+        selectHub(DiscoveredService(name = "Hub", host = "hub.local", port = 8000))
+    }
+
     private fun MockRequestHandleScope.json(body: String, status: HttpStatusCode = HttpStatusCode.OK) =
         respond(body, status, headersOf(HttpHeaders.ContentType, "application/json"))
 
     @Test
-    fun restoresApiHandlerFromStoreOnInit() {
-        assertNotNull(handlerWithHub { json("[]") }.apiHandler.value)
+    fun restoresApiHandlerFromSelectedHubOnInit() {
+        assertNotNull(handler(repoWithSelectedHub()) { json("[]") }.apiHandler.value)
     }
 
     @Test
     fun withoutHubMethodsThrowNoApiHandler() = runTest {
-        val handler = HubConnectionHandler(store = InMemoryHubStore())
-        assertNull(handler.apiHandler.value)
-        assertFailsWith<HubConnectionException.NoApiHandler> { handler.getScenes() }
+        val h = handler(HubRepository(InMemoryKeyValueStore())) { json("[]") }
+        assertNull(h.apiHandler.value)
+        assertFailsWith<HubConnectionException.NoApiHandler> { h.getScenes() }
     }
 
     @Test
     fun getScenesCachesIntoStateFlowAndHitsEndpoint() = runTest {
-        val handler = handlerWithHub { json("""[{"id":1,"name":"Movie"},{"id":2,"name":"Music"}]""") }
+        val h = handler(repoWithSelectedHub()) {
+            json("""[{"id":1,"name":"Movie"},{"id":2,"name":"Music"}]""")
+        }
 
-        val result = handler.getScenes()
+        val result = h.getScenes()
 
         assertEquals(listOf("Movie", "Music"), result.map { it.name })
-        assertEquals(result, handler.scenes.value)
+        assertEquals(result, h.scenes.value)
         assertEquals("/scenes", recorded.single().url.encodedPath)
     }
 
     @Test
     fun getDevicesCachesIntoStateFlow() = runTest {
-        val handler = handlerWithHub { json("""[{"name":"TV","type":"display"}]""") }
+        val h = handler(repoWithSelectedHub()) { json("""[{"name":"TV","type":"display"}]""") }
 
-        handler.getDevices()
+        h.getDevices()
 
-        assertEquals(listOf("TV"), handler.devices.value.map { it.name })
+        assertEquals(listOf("TV"), h.devices.value.map { it.name })
     }
 
     @Test
     fun updateSceneWithoutIdThrowsInvalidInput() = runTest {
-        val handler = handlerWithHub { json("{}") }
+        val h = handler(repoWithSelectedHub()) { json("{}") }
         assertFailsWith<HubConnectionException.InvalidInput> {
-            handler.updateScene(Scene(id = null, name = "x"))
+            h.updateScene(Scene(id = null, name = "x"))
         }
     }
 
     @Test
     fun sendCommandPostsToSendEndpoint() = runTest {
-        val handler = handlerWithHub { respond("", HttpStatusCode.NoContent) }
+        val h = handler(repoWithSelectedHub()) { respond("", HttpStatusCode.NoContent) }
 
-        handler.sendCommand(42)
+        h.sendCommand(42)
 
         assertEquals(HttpMethod.Post, recorded.single().method)
         assertEquals("/commands/42/send", recorded.single().url.encodedPath)
     }
 
     @Test
-    fun switchToHubUpdatesHandlerAndPersists() {
-        val store = InMemoryHubStore()
-        val handler = HubConnectionHandler(
-            store = store,
-            apiHandlerFactory = { s ->
-                EquilibriumApiHandler(s.host, s.port, equilibriumHttpClient(MockEngine { respond("") }))
-            },
-        )
-        assertNull(handler.apiHandler.value)
+    fun switchToHubConnectsAndPersistsToRepository() {
+        val repo = HubRepository(InMemoryKeyValueStore())
+        val h = handler(repo) { respond("") }
+        assertNull(h.apiHandler.value)
 
         val service = DiscoveredService(name = "New", host = "10.0.0.5", port = 9000)
-        handler.switchToHub(service)
+        h.switchToHub(service)
 
-        assertNotNull(handler.apiHandler.value)
-        assertEquals(service, store.loadCurrentHub())
+        assertNotNull(h.apiHandler.value)
+        assertEquals(service, repo.currentHub.value)
+        assertEquals(listOf(service), repo.hubs.value)
     }
 
     @Test
-    fun discoveredServiceRawValueRoundTrips() {
-        val service = DiscoveredService(name = "Living Room", host = "192.168.1.20", port = 8000)
-        assertEquals(service, DiscoveredService.fromRawValue(service.toRawValue()))
-        assertNull(DiscoveredService.fromRawValue("not json"))
+    fun repositorySurvivesReconstructionFromSameStore() {
+        val store = InMemoryKeyValueStore()
+        val a = DiscoveredService(name = "A", host = "10.0.0.1", port = 8000)
+        val b = DiscoveredService(name = "B", host = "10.0.0.2", port = 8000)
+        HubRepository(store).apply { addHub(a); selectHub(b) }
+
+        val reloaded = HubRepository(store)
+
+        assertEquals(listOf(a, b), reloaded.hubs.value)
+        assertEquals(b, reloaded.currentHub.value)
+    }
+
+    @Test
+    fun removeCurrentHubClearsSelection() {
+        val repo = HubRepository(InMemoryKeyValueStore())
+        val service = DiscoveredService(name = "A", host = "10.0.0.1", port = 8000)
+        repo.selectHub(service)
+
+        repo.removeHub(service)
+
+        assertNull(repo.currentHub.value)
+        assertEquals(emptyList(), repo.hubs.value)
     }
 }

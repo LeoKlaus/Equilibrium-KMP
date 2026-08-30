@@ -5,7 +5,9 @@ import SwiftUI
 struct HubTestView: View {
 
     @StateObject private var discovery = BonjourHubDiscovery()
-    @State private var hub = HubConnectionHandler(store: AppleHubStore())
+    @State private var hub = HubConnectionHandler(
+        repository: HubRepository(store: AppleKeyValueStore(suiteName: nil))
+    )
 
     @State private var manualHost = ""
     @State private var manualPort = "8000"
