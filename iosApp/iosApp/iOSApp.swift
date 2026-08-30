@@ -18,6 +18,7 @@ struct iOSApp: App {
                     ErrorHandlingSheet(toast: tappedToast)
                 }
                 .environment(deps)
+                .environment(deps.session)
         }
     }
 }

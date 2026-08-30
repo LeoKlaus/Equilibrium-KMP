@@ -7,7 +7,7 @@ import EasyErrorHandling
 struct DiscoverHubsView: View {
 
     @EnvironmentObject var errorHandler: ErrorHandler
-    @Environment(AppDependencies.self) private var deps
+    @Environment(HubSession.self) private var session
     @StateObject private var discovery = BonjourHubDiscovery()
 
     /// Called after a hub is validated and selected.
@@ -129,8 +129,8 @@ struct DiscoverHubsView: View {
         Task {
             do {
                 let service = DiscoveredService(name: name, host: host, port: Int32(port))
-                _ = try await deps.handler.testConnection(service: service)
-                deps.handler.switchToHub(service: service)
+                _ = try await session.testConnection(service)
+                session.switchToHub(service)
                 isTestingConnection = false
                 onConnected()
             } catch {
