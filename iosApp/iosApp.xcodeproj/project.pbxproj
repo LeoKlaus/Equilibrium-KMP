@@ -6,12 +6,16 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		4A48033C30444A08006B7295 /* EasyErrorHandling in Frameworks */ = {isa = PBXBuildFile; productRef = 4A48033B30444A08006B7295 /* EasyErrorHandling */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXFileReference section */
 		6D94D95C647CB07BD3272596 /* Equilibrium.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Equilibrium.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
-		D75393E8FC6972F6D3840CCD /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
+		D75393E8FC6972F6D3840CCD /* Exceptions for "iosApp" folder in "iosApp" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Info.plist,
@@ -23,21 +27,13 @@
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		298ECA935B2D9EA54CA59597 /* Configuration */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			explicitFileTypes = {
-			};
-			explicitFolders = (
-			);
 			path = Configuration;
 			sourceTree = "<group>";
 		};
 		D840C42F317025D53A4B5785 /* iosApp */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
-				D75393E8FC6972F6D3840CCD /* PBXFileSystemSynchronizedBuildFileExceptionSet */,
-			);
-			explicitFileTypes = {
-			};
-			explicitFolders = (
+				D75393E8FC6972F6D3840CCD /* Exceptions for "iosApp" folder in "iosApp" target */,
 			);
 			path = iosApp;
 			sourceTree = "<group>";
@@ -49,6 +45,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				4A48033C30444A08006B7295 /* EasyErrorHandling in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -93,6 +90,7 @@
 			);
 			name = iosApp;
 			packageProductDependencies = (
+				4A48033B30444A08006B7295 /* EasyErrorHandling */,
 			);
 			productName = iosApp;
 			productReference = 6D94D95C647CB07BD3272596 /* Equilibrium.app */;
@@ -122,6 +120,9 @@
 			);
 			mainGroup = 74F2A5123015974A449EE0C9;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				4A48033A30444A08006B7295 /* XCLocalSwiftPackageReference "../../../EasyErrorHandling" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 63BB24CE202DF85D6B29C1D7 /* Products */;
 			projectDirPath = "";
@@ -180,6 +181,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
@@ -191,6 +193,8 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = iosApp/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Equilibrium;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Equilibrium discovers hubs on your local network.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -284,6 +288,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
@@ -295,6 +300,8 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = iosApp/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Equilibrium;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Equilibrium discovers hubs on your local network.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -398,6 +405,20 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		4A48033A30444A08006B7295 /* XCLocalSwiftPackageReference "../../../EasyErrorHandling" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../../../EasyErrorHandling;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		4A48033B30444A08006B7295 /* EasyErrorHandling */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = EasyErrorHandling;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 0A00B63059B479F913841B8C /* Project object */;
 }

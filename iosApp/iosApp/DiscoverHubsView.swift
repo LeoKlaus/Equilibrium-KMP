@@ -1,10 +1,12 @@
 import SharedLogic
 import SwiftUI
+import EasyErrorHandling
 
 /// Ported from `BonjourDiscovery/DiscoverHubsView.swift`, on top of the shared
 /// `HubConnectionHandler` + `BonjourHubDiscovery`.
 struct DiscoverHubsView: View {
 
+    @EnvironmentObject var errorHandler: ErrorHandler
     @Environment(AppDependencies.self) private var deps
     @StateObject private var discovery = BonjourHubDiscovery()
 
@@ -18,8 +20,6 @@ struct DiscoverHubsView: View {
     @State private var name = "Equilibrium"
     @State private var host = ""
     @State private var port = "8000"
-
-    @State private var errorMessage: String?
 
     var body: some View {
         VStack {
@@ -37,17 +37,6 @@ struct DiscoverHubsView: View {
             }
         }
         .onDisappear { discovery.stop() }
-        .alert(
-            "Couldn't connect to the hub",
-            isPresented: Binding(
-                get: { errorMessage != nil },
-                set: { if !$0 { errorMessage = nil } }
-            )
-        ) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(errorMessage ?? "")
-        }
     }
 
     private var browserPage: some View {
@@ -146,8 +135,7 @@ struct DiscoverHubsView: View {
                 onConnected()
             } catch {
                 isTestingConnection = false
-                let kotlin = (error as NSError).userInfo["KotlinException"]
-                errorMessage = (kotlin as? KotlinThrowable)?.message ?? error.localizedDescription
+                errorHandler.handle(error, while: "Testing connection to the hub", blockUserInteraction: true)
             }
         }
     }
