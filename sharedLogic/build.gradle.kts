@@ -65,6 +65,7 @@ kotlin {
         }
         androidMain.dependencies {
             implementation(libs.ktor.client.okhttp)
+            implementation(libs.jmdns)
         }
         jvmMain.dependencies {
             implementation(libs.ktor.client.cio)
