@@ -16,7 +16,7 @@ struct RootView: View {
             }
         }
         .onAppear {
-            hasHub = (deps.handler.currentHub.value as? DiscoveredService) != nil
+            hasHub = deps.handler.currentHub.value != nil
         }
     }
 }
@@ -33,7 +33,7 @@ struct ConnectedPlaceholderView: View {
                 .foregroundStyle(.green)
             Text("Connected")
                 .font(.headline)
-            if let hub = deps.handler.currentHub.value as? DiscoveredService {
+            if let hub = deps.handler.currentHub.value {
                 Text(verbatim: "\(hub.name) — \(hub.host):\(hub.port)")
                     .foregroundStyle(.secondary)
             }

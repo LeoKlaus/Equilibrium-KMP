@@ -5,6 +5,7 @@ plugins {
     alias(libs.plugins.kotlinMultiplatform)
     alias(libs.plugins.androidMultiplatformLibrary)
     alias(libs.plugins.kotlinSerialization)
+    alias(libs.plugins.skie)
 }
 
 kotlin {
@@ -80,5 +81,12 @@ kotlin {
         wasmJsMain.dependencies {
             implementation(libs.ktor.client.js)
         }
+    }
+}
+
+skie {
+    // SKIE uploads anonymous build analytics to Touchlab by default.
+    analytics {
+        disableUpload.set(true)
     }
 }
