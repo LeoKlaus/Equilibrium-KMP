@@ -80,6 +80,46 @@ class HubConnectionHandlerTest {
     }
 
     @Test
+    fun createSceneAppendsToScenesFlow() = runTest {
+        val h = handler(repoWithSelectedHub()) { req ->
+            if (req.method == HttpMethod.Get) json("""[{"id":1,"name":"Movie"}]""")
+            else json("""{"id":2,"name":"Music"}""")
+        }
+        h.getScenes()
+
+        val created = h.createScene(Scene(name = "Music"))
+
+        assertEquals(2, created.id)
+        assertEquals(listOf("Movie", "Music"), h.scenes.value.map { it.name })
+    }
+
+    @Test
+    fun deleteSceneRemovesFromScenesFlow() = runTest {
+        val h = handler(repoWithSelectedHub()) { req ->
+            if (req.method == HttpMethod.Get) json("""[{"id":1,"name":"Movie"},{"id":2,"name":"Music"}]""")
+            else respond("", HttpStatusCode.NoContent)
+        }
+        h.getScenes()
+
+        h.deleteScene(1)
+
+        assertEquals(listOf("Music"), h.scenes.value.map { it.name })
+    }
+
+    @Test
+    fun updateSceneReplacesEntryInScenesFlow() = runTest {
+        val h = handler(repoWithSelectedHub()) { req ->
+            if (req.method == HttpMethod.Get) json("""[{"id":1,"name":"Movie"},{"id":2,"name":"Music"}]""")
+            else json("""{"id":2,"name":"Jazz"}""")
+        }
+        h.getScenes()
+
+        h.updateScene(Scene(id = 2, name = "Jazz"))
+
+        assertEquals(listOf("Movie", "Jazz"), h.scenes.value.map { it.name })
+    }
+
+    @Test
     fun updateSceneWithoutIdThrowsInvalidInput() = runTest {
         val h = handler(repoWithSelectedHub()) { json("{}") }
         assertFailsWith<HubConnectionException.InvalidInput> {

@@ -139,16 +139,24 @@ class HubConnectionHandler internal constructor(
     suspend fun getScene(id: Int): Scene = requireApi().getAs(ApiEndpoint.Scene(id))
 
     @Throws(CancellationException::class, Exception::class)
-    suspend fun createScene(scene: Scene): Scene = requireApi().post(ApiEndpoint.Scenes, scene)
+    suspend fun createScene(scene: Scene): Scene =
+        requireApi().post<Scene>(ApiEndpoint.Scenes, scene).also { created ->
+            _scenes.value = _scenes.value.filterNot { it.id == created.id } + created
+        }
 
     @Throws(CancellationException::class, Exception::class)
     suspend fun updateScene(scene: Scene): Scene {
         val id = scene.id ?: throw HubConnectionException.InvalidInput()
-        return requireApi().patch(ApiEndpoint.Scene(id), scene)
+        return requireApi().patch<Scene>(ApiEndpoint.Scene(id), scene).also { updated ->
+            _scenes.value = _scenes.value.map { if (it.id == updated.id) updated else it }
+        }
     }
 
     @Throws(CancellationException::class, Exception::class)
-    suspend fun deleteScene(id: Int) = requireApi().delete(ApiEndpoint.Scene(id))
+    suspend fun deleteScene(id: Int) {
+        requireApi().delete(ApiEndpoint.Scene(id))
+        _scenes.value = _scenes.value.filterNot { it.id == id }
+    }
 
     /** One-shot GET; unlike the websocket it does not update [currentSceneStatus] (matches Swift). */
     @Throws(CancellationException::class, Exception::class)
