@@ -4,6 +4,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
 import io.ktor.client.call.body
 import io.ktor.client.engine.HttpClientEngine
+import io.ktor.client.plugins.HttpRedirect
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.websocket.DefaultClientWebSocketSession
 import io.ktor.client.plugins.websocket.WebSockets
@@ -55,6 +56,7 @@ internal val equilibriumJson: Json = Json {
 private val equilibriumClientConfig: HttpClientConfig<*>.() -> Unit = {
     install(ContentNegotiation) { json(equilibriumJson) }
     install(WebSockets)
+    install(HttpRedirect) { checkHttpMethod = false }
     expectSuccess = false
 }
 

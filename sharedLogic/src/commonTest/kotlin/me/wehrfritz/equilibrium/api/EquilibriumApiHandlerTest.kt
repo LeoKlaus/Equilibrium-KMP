@@ -40,7 +40,7 @@ class EquilibriumApiHandlerTest {
 
         assertEquals(listOf("TV", "Amp"), devices.map { it.name })
         assertEquals(HttpMethod.Get, recorded.single().method)
-        assertEquals("/devices", recorded.single().url.encodedPath)
+        assertEquals("/devices/", recorded.single().url.encodedPath)
     }
 
     @Test

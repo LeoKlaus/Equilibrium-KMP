@@ -67,7 +67,7 @@ class HubConnectionHandlerTest {
 
         assertEquals(listOf("Movie", "Music"), result.map { it.name })
         assertEquals(result, h.scenes.value)
-        assertEquals("/scenes", recorded.single().url.encodedPath)
+        assertEquals("/scenes/", recorded.single().url.encodedPath)
     }
 
     @Test
