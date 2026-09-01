@@ -7,6 +7,7 @@ import androidx.activity.enableEdgeToEdge
 import me.wehrfritz.equilibrium.hub.AndroidHubDiscovery
 import me.wehrfritz.equilibrium.hub.HubRepository
 import me.wehrfritz.equilibrium.storage.AndroidKeyValueStore
+import me.wehrfritz.equilibrium.ui.EquilibriumApp
 
 class MainActivity : ComponentActivity() {
 
@@ -18,7 +19,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         setContent {
-            HubTestScreen(discovery = discovery, repository = repository)
+            EquilibriumApp(repository = repository, discovery = discovery)
         }
     }
 }

@@ -1,0 +1,79 @@
+package me.wehrfritz.equilibrium.ui
+
+import androidx.compose.runtime.staticCompositionLocalOf
+import me.wehrfritz.equilibrium.api.Device
+import me.wehrfritz.equilibrium.api.Macro
+import me.wehrfritz.equilibrium.api.Scene
+import me.wehrfritz.equilibrium.api.ServerInfo
+import me.wehrfritz.equilibrium.hub.DiscoveredService
+import me.wehrfritz.equilibrium.hub.HubConnectionHandler
+import me.wehrfritz.equilibrium.hub.HubDiscovery
+import me.wehrfritz.equilibrium.hub.HubRepository
+import me.wehrfritz.equilibrium.hub.NoOpHubDiscovery
+
+/**
+ * Compose-side counterpart of the SwiftUI `HubSession` facade. Owns the
+ * [HubConnectionHandler] over a [HubRepository]; screens observe its [kotlinx.coroutines.flow.StateFlow]s
+ * with `collectAsState()` and call the `suspend` actions directly.
+ */
+class EquilibriumSession(
+    val repository: HubRepository,
+    val discovery: HubDiscovery = NoOpHubDiscovery(),
+    val handler: HubConnectionHandler = HubConnectionHandler(repository),
+) {
+    // region observable state
+    val hubs get() = repository.hubs
+    val currentHub get() = repository.currentHub
+    val scenes get() = handler.scenes
+    val devices get() = handler.devices
+    val currentSceneStatus get() = handler.currentSceneStatus
+    val errors get() = handler.errors
+    // endregion
+
+    // region hub inventory
+    suspend fun testConnection(service: DiscoveredService): ServerInfo = handler.testConnection(service)
+
+    fun switchToHub(service: DiscoveredService) = handler.switchToHub(service)
+
+    fun removeHub(service: DiscoveredService) = repository.removeHub(service)
+
+    fun forgetCurrentHub() = repository.clearCurrent()
+    // endregion
+
+    // region status websocket
+    suspend fun connectStatusSocket() = handler.connectToStatusWebsocket()
+
+    suspend fun closeStatusSocket() = handler.closeStatusWebsocket()
+    // endregion
+
+    // region scenes
+    suspend fun loadScenes(): List<Scene> = handler.getScenes()
+
+    suspend fun scene(id: Int): Scene = handler.getScene(id)
+
+    suspend fun createScene(scene: Scene): Scene = handler.createScene(scene)
+
+    suspend fun updateScene(scene: Scene): Scene = handler.updateScene(scene)
+
+    suspend fun deleteScene(id: Int) = handler.deleteScene(id)
+
+    suspend fun startScene(id: Int) = handler.startScene(id)
+
+    suspend fun stopCurrentScene() = handler.stopCurrentScene()
+    // endregion
+
+    // region macros / devices / images
+    suspend fun loadMacros(): List<Macro> = handler.getMacros()
+
+    suspend fun sendMacro(id: Int) = handler.sendMacro(id)
+
+    suspend fun loadDevices(): List<Device> = handler.getDevices()
+
+    suspend fun imageBytes(id: Int): ByteArray = handler.getImage(id)
+    // endregion
+}
+
+/** Mirrors SwiftUI's `.environment(session)`. */
+val LocalEquilibriumSession = staticCompositionLocalOf<EquilibriumSession> {
+    error("EquilibriumSession not provided")
+}
