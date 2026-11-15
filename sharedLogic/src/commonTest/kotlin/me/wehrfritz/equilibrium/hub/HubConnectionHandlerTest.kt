@@ -10,6 +10,8 @@ import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import kotlinx.coroutines.test.runTest
+import me.wehrfritz.equilibrium.api.Device
+import me.wehrfritz.equilibrium.api.DeviceType
 import me.wehrfritz.equilibrium.api.EquilibriumApiHandler
 import me.wehrfritz.equilibrium.api.Scene
 import me.wehrfritz.equilibrium.api.equilibriumHttpClient
@@ -117,6 +119,28 @@ class HubConnectionHandlerTest {
         h.updateScene(Scene(id = 2, name = "Jazz"))
 
         assertEquals(listOf("Movie", "Jazz"), h.scenes.value.map { it.name })
+    }
+
+    @Test
+    fun deviceMutationsKeepDevicesFlowInSync() = runTest {
+        val h = handler(repoWithSelectedHub()) { req ->
+            when (req.method) {
+                HttpMethod.Get -> json("""[{"id":1,"name":"TV","type":"display"}]""")
+                HttpMethod.Post -> json("""{"id":2,"name":"Amp","type":"amplifier"}""")
+                HttpMethod.Patch -> json("""{"id":2,"name":"Receiver","type":"amplifier"}""")
+                else -> respond("", HttpStatusCode.NoContent)
+            }
+        }
+        h.getDevices()
+
+        h.createDevice(Device(name = "Amp", type = DeviceType.AMPLIFIER))
+        assertEquals(listOf("TV", "Amp"), h.devices.value.map { it.name })
+
+        h.updateDevice(Device(id = 2, name = "Receiver", type = DeviceType.AMPLIFIER))
+        assertEquals(listOf("TV", "Receiver"), h.devices.value.map { it.name })
+
+        h.deleteDevice(1)
+        assertEquals(listOf("Receiver"), h.devices.value.map { it.name })
     }
 
     @Test

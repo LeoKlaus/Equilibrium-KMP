@@ -1,15 +1,98 @@
+import SharedLogic
 import SwiftUI
+import EasyErrorHandling
 
-/// Placeholder for `Devices/DevicesView.swift` (→ `DeviceListView`), ported later.
+/// Ported from `Devices/DevicesView.swift` + `DeviceListView.swift`.
 struct DevicesView: View {
+
+    @Environment(HubSession.self) private var session
+    @EnvironmentObject private var errorHandler: ErrorHandler
+
+    @State private var isLoading = true
+    @State private var showDeviceCreationSheet = false
+
+    @Sendable
+    private func getDevices() async {
+        isLoading = true
+        do {
+            try await session.loadDevices()
+        } catch {
+            errorHandler.handle(error, while: "getting devices")
+        }
+        isLoading = false
+    }
+
+    private func sendCommand(_ id: Int32) {
+        Task {
+            do {
+                try await session.sendCommand(id)
+            } catch {
+                errorHandler.handle(error, while: "sending command")
+            }
+        }
+    }
+
     var body: some View {
         NavigationStack {
             List {
-                Text("Devices — coming soon")
-                    .foregroundStyle(.secondary)
+                if session.devices.isEmpty {
+                    if isLoading {
+                        Label { Text("Loading devices...") } icon: { ProgressView() }
+                    } else {
+                        Text("No devices found.")
+                        Button {
+                            showDeviceCreationSheet = true
+                        } label: {
+                            Label("Create one now?", systemImage: "plus")
+                        }
+                    }
+                }
+
+                ForEach(session.devices, id: \.self) { device in
+                    NavigationLink(destination: DeviceDetailView(device: device)) {
+                        DeviceListItem(device: device)
+                    }
+                    .contextMenu {
+                        if let id = device.commandId(for: .powerToggle) {
+                            Button { sendCommand(id) } label: {
+                                Label("Toggle Power", systemImage: "power")
+                            }
+                        }
+                        if let id = device.commandId(for: .powerOn) {
+                            Button { sendCommand(id) } label: {
+                                Label("Turn On", systemImage: "togglepower")
+                            }
+                        }
+                        if let id = device.commandId(for: .powerOff) {
+                            Button(role: .destructive) { sendCommand(id) } label: {
+                                Label("Turn Off", systemImage: "poweroff")
+                            }
+                        }
+                        Divider()
+                        NavigationLink(destination: CreateDeviceView(device: device)) {
+                            Label("Edit \(device.name)", systemImage: "pencil")
+                        }
+                    }
+                }
             }
             .navigationTitle("Devices")
             .toolbarTitleDisplayMode(.inlineLarge)
+            .task(getDevices)
+            .refreshable(action: getDevices)
+            .sheet(isPresented: $showDeviceCreationSheet) {
+                NavigationStack {
+                    CreateDeviceView()
+                }
+            }
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        showDeviceCreationSheet = true
+                    } label: {
+                        Label("Add Device", systemImage: "plus")
+                    }
+                }
+            }
         }
     }
 }

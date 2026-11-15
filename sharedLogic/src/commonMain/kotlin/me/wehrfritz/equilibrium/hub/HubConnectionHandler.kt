@@ -199,16 +199,24 @@ class HubConnectionHandler internal constructor(
     suspend fun getDevice(id: Int): Device = requireApi().getAs(ApiEndpoint.Device(id))
 
     @Throws(CancellationException::class, Exception::class)
-    suspend fun createDevice(device: Device): Device = requireApi().post(ApiEndpoint.Devices, device)
+    suspend fun createDevice(device: Device): Device =
+        requireApi().post<Device>(ApiEndpoint.Devices, device).also { created ->
+            _devices.value = _devices.value.filterNot { it.id == created.id } + created
+        }
 
     @Throws(CancellationException::class, Exception::class)
     suspend fun updateDevice(device: Device): Device {
         val id = device.id ?: throw HubConnectionException.InvalidInput()
-        return requireApi().patch(ApiEndpoint.Device(id), device)
+        return requireApi().patch<Device>(ApiEndpoint.Device(id), device).also { updated ->
+            _devices.value = _devices.value.map { if (it.id == updated.id) updated else it }
+        }
     }
 
     @Throws(CancellationException::class, Exception::class)
-    suspend fun deleteDevice(id: Int) = requireApi().delete(ApiEndpoint.Device(id))
+    suspend fun deleteDevice(id: Int) {
+        requireApi().delete(ApiEndpoint.Device(id))
+        _devices.value = _devices.value.filterNot { it.id == id }
+    }
     // endregion
 
     // region Bluetooth

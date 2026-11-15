@@ -123,4 +123,24 @@ final class HubSession {
 
     @discardableResult
     func loadDevices() async throws -> [Device] { try await handler.getDevices() }
+
+    func device(_ id: Int32) async throws -> Device { try await handler.getDevice(id: id) }
+
+    @discardableResult
+    func createDevice(_ device: Device) async throws -> Device { try await handler.createDevice(device: device) }
+
+    @discardableResult
+    func updateDevice(_ device: Device) async throws -> Device { try await handler.updateDevice(device: device) }
+
+    func deleteDevice(_ id: Int32) async throws { try await handler.deleteDevice(id: id) }
+
+    // MARK: - Commands
+
+    func sendCommand(_ id: Int32) async throws { try await handler.sendCommand(id: id) }
+
+    /// Whether the status websocket currently reports [device] as powered.
+    func isPowered(_ device: Device) -> Bool {
+        guard let id = device.id else { return false }
+        return currentSceneStatus?.devices?.states[id]?.powered ?? false
+    }
 }
