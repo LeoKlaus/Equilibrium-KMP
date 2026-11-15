@@ -39,6 +39,9 @@ import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -63,6 +66,12 @@ fun ScenesScreen(onError: (String) -> Unit) {
 
     fun push(route: ScenesRoute) { backStack.add(route) }
     fun pop() { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) }
+
+    NavigationBackHandler(
+        state = rememberNavigationEventState(currentInfo = NavigationEventInfo.None),
+        isBackEnabled = backStack.size > 1,
+        onBackCompleted = ::pop,
+    )
 
     when (val route = backStack.last()) {
         ScenesRoute.List -> ScenesList(
