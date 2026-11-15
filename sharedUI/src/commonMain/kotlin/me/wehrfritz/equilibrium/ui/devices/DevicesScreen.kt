@@ -1,5 +1,6 @@
 package me.wehrfritz.equilibrium.ui.devices
 
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -15,7 +16,7 @@ import androidx.compose.ui.Modifier
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DevicesScreen() {
-    Scaffold(topBar = { TopAppBar(title = { Text("Devices") }) }) { insets ->
+    Scaffold(contentWindowInsets = WindowInsets(0), topBar = { TopAppBar(title = { Text("Devices") }) }) { insets ->
         Box(Modifier.fillMaxSize().padding(insets), contentAlignment = Alignment.Center) {
             Text("Devices — coming soon")
         }

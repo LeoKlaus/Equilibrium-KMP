@@ -2,6 +2,7 @@ package me.wehrfritz.equilibrium.ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -9,8 +10,9 @@ import androidx.compose.material.icons.filled.DeveloperBoard
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.ShortNavigationBar
+import androidx.compose.material3.ShortNavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -45,6 +47,7 @@ private enum class Tab(val label: String, val icon: ImageVector) {
  * Ported from `ContentView.swift`: the Scenes / Devices / Settings tabs, the
  * current-scene bar, and the status-websocket lifecycle.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun MainScreen() {
     val session = LocalEquilibriumSession.current
@@ -76,14 +79,17 @@ fun MainScreen() {
         }
     }
 
+    // Each tab screen has its own top bar that handles the status-bar inset, so the
+    // outer scaffold must not apply it a second time.
     Scaffold(
+        contentWindowInsets = WindowInsets(0),
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
             Column {
                 CurrentSceneBar(onError = ::toast)
-                NavigationBar {
+                ShortNavigationBar {
                     Tab.entries.forEach { entry ->
-                        NavigationBarItem(
+                        ShortNavigationBarItem(
                             selected = tab == entry,
                             onClick = { tab = entry },
                             icon = { Icon(entry.icon, contentDescription = entry.label) },

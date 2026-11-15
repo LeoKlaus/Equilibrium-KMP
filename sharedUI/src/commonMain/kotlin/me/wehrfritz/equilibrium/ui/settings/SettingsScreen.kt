@@ -1,5 +1,6 @@
 package me.wehrfritz.equilibrium.ui.settings
 
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,7 +25,7 @@ fun SettingsScreen() {
     val session = LocalEquilibriumSession.current
     val currentHub by session.currentHub.collectAsState()
 
-    Scaffold(topBar = { TopAppBar(title = { Text("Settings") }) }) { insets ->
+    Scaffold(contentWindowInsets = WindowInsets(0), topBar = { TopAppBar(title = { Text("Settings") }) }) { insets ->
         Column(
             modifier = Modifier.fillMaxSize().padding(insets).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),

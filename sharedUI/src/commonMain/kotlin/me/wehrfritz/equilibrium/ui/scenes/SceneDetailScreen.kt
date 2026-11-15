@@ -1,5 +1,6 @@
 package me.wehrfritz.equilibrium.ui.scenes
 
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -105,6 +106,7 @@ fun SceneDetailScreen(
     val macros = scene.macros ?: emptyList()
 
     Scaffold(
+        contentWindowInsets = WindowInsets(0),
         topBar = {
             TopAppBar(
                 title = { Text(scene.name ?: "Scene") },

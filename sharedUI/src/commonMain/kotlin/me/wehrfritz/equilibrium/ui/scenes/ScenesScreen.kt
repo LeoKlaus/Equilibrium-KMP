@@ -2,6 +2,7 @@ package me.wehrfritz.equilibrium.ui.scenes
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -147,6 +148,7 @@ private fun ScenesList(
     }
 
     Scaffold(
+        contentWindowInsets = WindowInsets(0),
         topBar = { TopAppBar(title = { Text("Scenes") }) },
         floatingActionButton = {
             ExtendedFloatingActionButton(
