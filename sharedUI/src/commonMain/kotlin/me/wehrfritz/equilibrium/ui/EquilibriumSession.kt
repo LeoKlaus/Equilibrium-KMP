@@ -5,6 +5,7 @@ import me.wehrfritz.equilibrium.api.Device
 import me.wehrfritz.equilibrium.api.Macro
 import me.wehrfritz.equilibrium.api.Scene
 import me.wehrfritz.equilibrium.api.ServerInfo
+import me.wehrfritz.equilibrium.api.StatusReport
 import me.wehrfritz.equilibrium.hub.DiscoveredService
 import me.wehrfritz.equilibrium.hub.HubConnectionHandler
 import me.wehrfritz.equilibrium.hub.HubDiscovery
@@ -68,6 +69,20 @@ class EquilibriumSession(
     suspend fun sendMacro(id: Int) = handler.sendMacro(id)
 
     suspend fun loadDevices(): List<Device> = handler.getDevices()
+
+    suspend fun device(id: Int): Device = handler.getDevice(id)
+
+    suspend fun createDevice(device: Device): Device = handler.createDevice(device)
+
+    suspend fun updateDevice(device: Device): Device = handler.updateDevice(device)
+
+    suspend fun sendCommand(id: Int) = handler.sendCommand(id)
+
+    /** Whether the hub's status report currently lists [device] as powered on. */
+    fun isPowered(device: Device, status: StatusReport?): Boolean {
+        val id = device.id ?: return false
+        return status?.devices?.states?.get(id)?.powered ?: false
+    }
 
     suspend fun imageBytes(id: Int): ByteArray = handler.getImage(id)
     // endregion

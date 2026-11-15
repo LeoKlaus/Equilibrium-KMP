@@ -103,7 +103,7 @@ fun MainScreen() {
         Box(Modifier.fillMaxSize().padding(insets)) {
             when (tab) {
                 Tab.Scenes -> ScenesScreen(onError = ::toast)
-                Tab.Devices -> DevicesScreen()
+                Tab.Devices -> DevicesScreen(onError = ::toast)
                 Tab.Settings -> SettingsScreen()
             }
         }

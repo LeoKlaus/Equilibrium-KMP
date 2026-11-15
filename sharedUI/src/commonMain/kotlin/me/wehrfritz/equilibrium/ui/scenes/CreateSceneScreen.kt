@@ -51,6 +51,10 @@ import me.wehrfritz.equilibrium.api.Device
 import me.wehrfritz.equilibrium.api.Macro
 import me.wehrfritz.equilibrium.api.Scene
 import me.wehrfritz.equilibrium.ui.LocalEquilibriumSession
+import me.wehrfritz.equilibrium.ui.components.Caption
+import me.wehrfritz.equilibrium.ui.components.OptionRow
+import me.wehrfritz.equilibrium.ui.components.SectionLabel
+import me.wehrfritz.equilibrium.ui.components.ValueRow
 
 /**
  * Ported from `Scenes/CreateSceneView.swift`. Name, device and macro selection are
@@ -226,46 +230,6 @@ private fun summary(names: List<String>): String = when (names.size) {
 }
 
 @Composable
-private fun SectionLabel(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.titleSmall,
-        fontWeight = FontWeight.Bold,
-        modifier = Modifier.padding(top = 8.dp),
-    )
-}
-
-@Composable
-private fun Caption(text: String) {
-    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-}
-
-@Composable
-private fun ValueRow(label: String, value: String, enabled: Boolean = true, onClick: (() -> Unit)? = null) {
-    val interactive = enabled && onClick != null
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .let { if (interactive) it.clickable(onClick = onClick!!) else it }
-            .padding(vertical = 12.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(label, color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(value, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (interactive) {
-                Icon(
-                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-    }
-}
-
-@Composable
 private fun <T> SingleSelectDialog(
     title: String,
     options: List<T>,
@@ -288,17 +252,6 @@ private fun <T> SingleSelectDialog(
             }
         },
     )
-}
-
-@Composable
-private fun OptionRow(text: String, selected: Boolean, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth().selectable(selected = selected, onClick = onClick).padding(vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        RadioButton(selected = selected, onClick = onClick)
-        Text(text, modifier = Modifier.padding(start = 8.dp))
-    }
 }
 
 @Composable
