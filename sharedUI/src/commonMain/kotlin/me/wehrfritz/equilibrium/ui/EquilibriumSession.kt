@@ -77,6 +77,8 @@ class EquilibriumSession(
 
     suspend fun sendMacro(id: Int) = handler.sendMacro(id)
 
+    suspend fun deleteMacro(id: Int) = handler.deleteMacro(id)
+
     suspend fun loadDevices(): List<Device> = handler.getDevices()
 
     suspend fun device(id: Int): Device = handler.getDevice(id)

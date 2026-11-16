@@ -117,6 +117,8 @@ final class HubSession {
 
     func sendMacro(_ id: Int32) async throws { try await handler.sendMacro(id: id) }
 
+    func deleteMacro(_ id: Int32) async throws { try await handler.deleteMacro(id: id) }
+
     // MARK: - Images
 
     /// Fetches the raw bytes for [id] and bridges the Kotlin `ByteArray` to `Data`.

@@ -35,14 +35,11 @@ private sealed interface SettingsRoute {
     data object Menu : SettingsRoute
     data object Hubs : SettingsRoute
     data object AddHub : SettingsRoute
+    data object Macros : SettingsRoute
 }
 
-/**
- * Ported from `Settings/SettingsView.swift`. Connected Hubs works; icons, bluetooth
- * devices, commands and macros follow with their ports (shown as disabled rows).
- */
 @Composable
-fun SettingsScreen() {
+fun SettingsScreen(onError: (String) -> Unit) {
     val backStack: SnapshotStateList<SettingsRoute> =
         remember { listOf<SettingsRoute>(SettingsRoute.Menu).toMutableStateList() }
 
@@ -56,15 +53,19 @@ fun SettingsScreen() {
     )
 
     when (backStack.last()) {
-        SettingsRoute.Menu -> SettingsMenu(onOpenHubs = { push(SettingsRoute.Hubs) })
+        SettingsRoute.Menu -> SettingsMenu(
+            onOpenHubs = { push(SettingsRoute.Hubs) },
+            onOpenMacros = { push(SettingsRoute.Macros) },
+        )
         SettingsRoute.Hubs -> ConnectedHubsScreen(onBack = ::pop, onAddHub = { push(SettingsRoute.AddHub) })
         SettingsRoute.AddHub -> DiscoverHubsScreen(onConnected = ::pop)
+        SettingsRoute.Macros -> MacroListScreen(onBack = ::pop, onError = onError)
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SettingsMenu(onOpenHubs: () -> Unit) {
+private fun SettingsMenu(onOpenHubs: () -> Unit, onOpenMacros: () -> Unit) {
     Scaffold(
         contentWindowInsets = WindowInsets(0),
         topBar = { TopAppBar(title = { Text("Settings") }) },
@@ -75,7 +76,7 @@ private fun SettingsMenu(onOpenHubs: () -> Unit) {
             MenuRow("Icons", Icons.Filled.Image)
             MenuRow("Bluetooth Devices", Icons.Filled.Bluetooth)
             MenuRow("Commands", Icons.Filled.Terminal)
-            MenuRow("Macros", Icons.Filled.Bolt)
+            MenuRow("Macros", Icons.Filled.Bolt, onClick = onOpenMacros)
         }
     }
 }

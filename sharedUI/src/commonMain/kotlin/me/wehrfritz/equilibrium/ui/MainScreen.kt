@@ -108,7 +108,7 @@ fun MainScreen() {
             when (tab) {
                 Tab.Scenes -> ScenesScreen(onError = ::toast)
                 Tab.Devices -> DevicesScreen(onError = ::toast)
-                Tab.Settings -> SettingsScreen()
+                Tab.Settings -> SettingsScreen(onError = ::toast)
             }
         }
     }
