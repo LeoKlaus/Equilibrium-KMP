@@ -36,7 +36,16 @@ class EquilibriumSession(
 
     fun switchToHub(service: DiscoveredService) = handler.switchToHub(service)
 
-    fun removeHub(service: DiscoveredService) = repository.removeHub(service)
+    /**
+     * Removes [service] from the saved hubs. Like the iOS app, removing the current hub
+     * switches to another saved one if there is one; otherwise nothing is selected.
+     */
+    fun removeHub(service: DiscoveredService) {
+        val wasCurrent = currentHub.value?.id == service.id
+        val next = hubs.value.firstOrNull { it.id != service.id }
+        repository.removeHub(service)
+        if (wasCurrent && next != null) switchToHub(next)
+    }
 
     fun forgetCurrentHub() = repository.clearCurrent()
     // endregion

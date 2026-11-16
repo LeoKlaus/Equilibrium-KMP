@@ -19,6 +19,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -64,8 +65,11 @@ fun MainScreen() {
         session.errors.collect { snackbar.showSnackbar(it.message ?: "Error") }
     }
 
-    // Open the status socket for as long as this screen is composed; close it on exit.
-    LaunchedEffect(session) {
+    val hubId = session.currentHub.collectAsState().value?.id
+
+    // Open the status socket for as long as this screen is composed (reconnecting when
+    // the hub changes); close it on exit.
+    LaunchedEffect(session, hubId) {
         try {
             session.connectStatusSocket()
             awaitCancellation()

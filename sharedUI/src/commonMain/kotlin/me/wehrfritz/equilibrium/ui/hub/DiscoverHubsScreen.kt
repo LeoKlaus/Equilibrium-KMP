@@ -47,7 +47,7 @@ import me.wehrfritz.equilibrium.ui.LocalEquilibriumSession
  * manual host/port page. Selecting a hub validates it (`/info`) before it is saved.
  */
 @Composable
-fun DiscoverHubsScreen() {
+fun DiscoverHubsScreen(onConnected: () -> Unit = {}) {
     val session = LocalEquilibriumSession.current
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
@@ -70,6 +70,7 @@ fun DiscoverHubsScreen() {
             try {
                 session.testConnection(service)
                 session.switchToHub(service)
+                onConnected()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

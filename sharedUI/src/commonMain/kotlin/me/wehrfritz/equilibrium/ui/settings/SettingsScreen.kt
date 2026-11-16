@@ -1,40 +1,99 @@
 package me.wehrfritz.equilibrium.ui.settings
 
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Bluetooth
+import androidx.compose.material.icons.filled.Dns
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Terminal
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import me.wehrfritz.equilibrium.ui.LocalEquilibriumSession
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
+import me.wehrfritz.equilibrium.ui.hub.DiscoverHubsScreen
 
-/** Mostly a placeholder (like the iOS `SettingsView`), with a hub-disconnect escape hatch. */
-@OptIn(ExperimentalMaterial3Api::class)
+private sealed interface SettingsRoute {
+    data object Menu : SettingsRoute
+    data object Hubs : SettingsRoute
+    data object AddHub : SettingsRoute
+}
+
+/**
+ * Ported from `Settings/SettingsView.swift`. Connected Hubs works; icons, bluetooth
+ * devices, commands and macros follow with their ports (shown as disabled rows).
+ */
 @Composable
 fun SettingsScreen() {
-    val session = LocalEquilibriumSession.current
-    val currentHub by session.currentHub.collectAsState()
+    val backStack: SnapshotStateList<SettingsRoute> =
+        remember { listOf<SettingsRoute>(SettingsRoute.Menu).toMutableStateList() }
 
-    Scaffold(contentWindowInsets = WindowInsets(0), topBar = { TopAppBar(title = { Text("Settings") }) }) { insets ->
-        Column(
-            modifier = Modifier.fillMaxSize().padding(insets).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text("More settings — coming soon", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            currentHub?.let { hub ->
-                Text("Connected to ${hub.name} (${hub.host}:${hub.port})", style = MaterialTheme.typography.bodyMedium)
-                OutlinedButton(onClick = { session.forgetCurrentHub() }) { Text("Disconnect hub") }
-            }
+    fun push(route: SettingsRoute) { backStack.add(route) }
+    fun pop() { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) }
+
+    NavigationBackHandler(
+        state = rememberNavigationEventState(currentInfo = NavigationEventInfo.None),
+        isBackEnabled = backStack.size > 1,
+        onBackCompleted = ::pop,
+    )
+
+    when (backStack.last()) {
+        SettingsRoute.Menu -> SettingsMenu(onOpenHubs = { push(SettingsRoute.Hubs) })
+        SettingsRoute.Hubs -> ConnectedHubsScreen(onBack = ::pop, onAddHub = { push(SettingsRoute.AddHub) })
+        SettingsRoute.AddHub -> DiscoverHubsScreen(onConnected = ::pop)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SettingsMenu(onOpenHubs: () -> Unit) {
+    Scaffold(
+        contentWindowInsets = WindowInsets(0),
+        topBar = { TopAppBar(title = { Text("Settings") }) },
+    ) { insets ->
+        Column(Modifier.fillMaxSize().padding(insets)) {
+            MenuRow("Connected Hubs", Icons.Filled.Dns, onClick = onOpenHubs)
+            HorizontalDivider()
+            MenuRow("Icons", Icons.Filled.Image)
+            MenuRow("Bluetooth Devices", Icons.Filled.Bluetooth)
+            MenuRow("Commands", Icons.Filled.Terminal)
+            MenuRow("Macros", Icons.Filled.Bolt)
         }
     }
+}
+
+@Composable
+private fun MenuRow(label: String, icon: ImageVector, onClick: (() -> Unit)? = null) {
+    val enabled = onClick != null
+    ListItem(
+        modifier = if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier,
+        headlineContent = {
+            Text(label, color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
+        },
+        supportingContent = if (enabled) null else ({ Text("Coming soon") }),
+        leadingContent = {
+            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        },
+        trailingContent = if (enabled) ({
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+        }) else null,
+    )
 }
