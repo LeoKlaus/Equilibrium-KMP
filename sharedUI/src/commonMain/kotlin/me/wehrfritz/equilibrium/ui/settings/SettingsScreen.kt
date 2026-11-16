@@ -35,6 +35,7 @@ private sealed interface SettingsRoute {
     data object Menu : SettingsRoute
     data object Hubs : SettingsRoute
     data object AddHub : SettingsRoute
+    data object Bluetooth : SettingsRoute
     data object Commands : SettingsRoute
     data object Macros : SettingsRoute
 }
@@ -56,11 +57,13 @@ fun SettingsScreen(onError: (String) -> Unit) {
     when (backStack.last()) {
         SettingsRoute.Menu -> SettingsMenu(
             onOpenHubs = { push(SettingsRoute.Hubs) },
+            onOpenBluetooth = { push(SettingsRoute.Bluetooth) },
             onOpenCommands = { push(SettingsRoute.Commands) },
             onOpenMacros = { push(SettingsRoute.Macros) },
         )
         SettingsRoute.Hubs -> ConnectedHubsScreen(onBack = ::pop, onAddHub = { push(SettingsRoute.AddHub) })
         SettingsRoute.AddHub -> DiscoverHubsScreen(onConnected = ::pop)
+        SettingsRoute.Bluetooth -> BluetoothDevicesScreen(onBack = ::pop, onError = onError)
         SettingsRoute.Commands -> CommandListScreen(onBack = ::pop, onError = onError)
         SettingsRoute.Macros -> MacroListScreen(onBack = ::pop, onError = onError)
     }
@@ -68,7 +71,12 @@ fun SettingsScreen(onError: (String) -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SettingsMenu(onOpenHubs: () -> Unit, onOpenCommands: () -> Unit, onOpenMacros: () -> Unit) {
+private fun SettingsMenu(
+    onOpenHubs: () -> Unit,
+    onOpenBluetooth: () -> Unit,
+    onOpenCommands: () -> Unit,
+    onOpenMacros: () -> Unit,
+) {
     Scaffold(
         contentWindowInsets = WindowInsets(0),
         topBar = { TopAppBar(title = { Text("Settings") }) },
@@ -77,7 +85,7 @@ private fun SettingsMenu(onOpenHubs: () -> Unit, onOpenCommands: () -> Unit, onO
             MenuRow("Connected Hubs", Icons.Filled.Dns, onClick = onOpenHubs)
             HorizontalDivider()
             MenuRow("Icons", Icons.Filled.Image)
-            MenuRow("Bluetooth Devices", Icons.Filled.Bluetooth)
+            MenuRow("Bluetooth Devices", Icons.Filled.Bluetooth, onClick = onOpenBluetooth)
             MenuRow("Commands", Icons.Filled.Terminal, onClick = onOpenCommands)
             MenuRow("Macros", Icons.Filled.Bolt, onClick = onOpenMacros)
         }

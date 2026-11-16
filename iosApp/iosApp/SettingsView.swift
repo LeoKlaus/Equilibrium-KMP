@@ -17,7 +17,11 @@ struct SettingsView: View {
 
                 Section {
                     comingSoon("Icons", systemImage: "photo")
-                    comingSoon("Bluetooth Devices", systemImage: "point.3.connected.trianglepath.dotted")
+                    NavigationLink {
+                        BluetoothDevicesView()
+                    } label: {
+                        Label("Bluetooth Devices", systemImage: "point.3.connected.trianglepath.dotted")
+                    }
                     NavigationLink {
                         ManagedListView(
                             title: "Commands",

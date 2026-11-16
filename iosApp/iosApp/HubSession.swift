@@ -126,6 +126,16 @@ final class HubSession {
         try await handler.getImage(id: id).toData()
     }
 
+    // MARK: - Bluetooth
+
+    @discardableResult
+    func loadBleDevices() async throws -> [BleDevice] { try await handler.getBleDevices() }
+
+    func advertiseBle() async throws { try await handler.advertiseBle() }
+    func pairBle() async throws { try await handler.pairBle() }
+    func connectBleDevice(_ address: String) async throws { try await handler.connectBleDevice(address: address) }
+    func disconnectBleDevices() async throws { try await handler.disconnectBleDevices() }
+
     // MARK: - Devices
 
     @discardableResult

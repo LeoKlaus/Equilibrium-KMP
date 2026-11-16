@@ -1,6 +1,7 @@
 package me.wehrfritz.equilibrium.ui
 
 import androidx.compose.runtime.staticCompositionLocalOf
+import me.wehrfritz.equilibrium.api.BleDevice
 import me.wehrfritz.equilibrium.api.Command
 import me.wehrfritz.equilibrium.api.Device
 import me.wehrfritz.equilibrium.api.Macro
@@ -101,6 +102,16 @@ class EquilibriumSession(
     }
 
     suspend fun imageBytes(id: Int): ByteArray = handler.getImage(id)
+
+    suspend fun loadBleDevices(): List<BleDevice> = handler.getBleDevices()
+
+    suspend fun advertiseBle() = handler.advertiseBle()
+
+    suspend fun pairBle() = handler.pairBle()
+
+    suspend fun connectBleDevice(address: String) = handler.connectBleDevice(address)
+
+    suspend fun disconnectBleDevices() = handler.disconnectBleDevices()
     // endregion
 }
 
