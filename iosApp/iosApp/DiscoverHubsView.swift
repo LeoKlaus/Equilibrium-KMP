@@ -6,12 +6,11 @@ import EasyErrorHandling
 /// `HubConnectionHandler` + `BonjourHubDiscovery`.
 struct DiscoverHubsView: View {
 
+    @Environment(\.dismiss) var dismiss
+    
     @EnvironmentObject var errorHandler: ErrorHandler
     @Environment(HubSession.self) private var session
     @StateObject private var discovery = BonjourHubDiscovery()
-
-    /// Called after a hub is validated and selected.
-    let onConnected: () -> Void
 
     @State private var isTestingConnection = false
     @State private var loadingLong = false
@@ -55,13 +54,14 @@ struct DiscoverHubsView: View {
                     .foregroundStyle(.secondary)
                 }
                 ForEach(discovery.services, id: \.id) { service in
+                    let isConnected = isAlreadyConnected(service)
                     Button {
                         connect(name: service.name, host: service.host, port: Int(service.port))
                     } label: {
-                        DiscoveredServiceView(service: service)
+                        DiscoveredServiceView(service: service, isConnected: isConnected)
                     }
                     .padding()
-                    .disabled(isTestingConnection)
+                    .disabled(isTestingConnection || isConnected)
                 }
             }
             Button("Manual configuration") {
@@ -69,6 +69,10 @@ struct DiscoverHubsView: View {
             }
             .buttonStyle(.bordered)
         }
+    }
+
+    private func isAlreadyConnected(_ service: DiscoveredService) -> Bool {
+        session.currentHub != nil && session.savedHubs.contains { $0.id == service.id }
     }
 
     private var manualConfigurationPage: some View {
@@ -132,7 +136,7 @@ struct DiscoverHubsView: View {
                 _ = try await session.testConnection(service)
                 session.switchToHub(service)
                 isTestingConnection = false
-                onConnected()
+                self.dismiss()
             } catch {
                 isTestingConnection = false
                 errorHandler.handle(error, while: "Testing connection to the hub")

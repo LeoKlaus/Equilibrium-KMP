@@ -69,7 +69,12 @@ final class HubSession {
     }
 
     func removeHub(_ service: DiscoveredService) {
+        let wasCurrent = repository.currentHub.value?.id == service.id
+        let next = repository.hubs.value.first { $0.id != service.id }
         repository.removeHub(service: service)
+        if wasCurrent, let next {
+            handler.switchToHub(service: next)
+        }
     }
 
     func clearCurrentHub() {

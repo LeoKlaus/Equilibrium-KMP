@@ -25,6 +25,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -55,6 +56,10 @@ fun DiscoverHubsScreen(onConnected: () -> Unit = {}) {
     var services by remember { mutableStateOf<List<DiscoveredService>>(emptyList()) }
     var manualConfiguration by rememberSaveable { mutableStateOf(false) }
     var testing by remember { mutableStateOf(false) }
+
+    val savedIds = session.hubs.collectAsState().value.map { it.id }.toSet()
+    val hasCurrentHub = session.currentHub.collectAsState().value != null
+    val connectedIds = if (hasCurrentHub) savedIds else emptySet()
 
     DisposableEffect(session.discovery) {
         session.discovery.start(
@@ -96,6 +101,7 @@ fun DiscoverHubsScreen(onConnected: () -> Unit = {}) {
             } else {
                 BrowserPage(
                     services = services,
+                    connectedIds = connectedIds,
                     testing = testing,
                     onSelect = ::connect,
                     onManual = { manualConfiguration = true },
@@ -109,6 +115,7 @@ fun DiscoverHubsScreen(onConnected: () -> Unit = {}) {
 @Composable
 private fun ColumnScope.BrowserPage(
     services: List<DiscoveredService>,
+    connectedIds: Set<String>,
     testing: Boolean,
     onSelect: (DiscoveredService) -> Unit,
     onManual: () -> Unit,
@@ -131,12 +138,13 @@ private fun ColumnScope.BrowserPage(
             CircularProgressIndicator()
         }
         services.forEach { service ->
+            val connected = service.id in connectedIds
             OutlinedButton(
                 onClick = { onSelect(service) },
-                enabled = !testing,
+                enabled = !testing && !connected,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                DiscoveredServiceRow(service)
+                DiscoveredServiceRow(service, connected)
             }
         }
     }
@@ -146,10 +154,11 @@ private fun ColumnScope.BrowserPage(
 }
 
 @Composable
-private fun DiscoveredServiceRow(service: DiscoveredService) {
+private fun DiscoveredServiceRow(service: DiscoveredService, connected: Boolean) {
     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
         Text(service.name, style = MaterialTheme.typography.bodyLarge)
         Text("${service.host}:${service.port}", style = MaterialTheme.typography.bodySmall)
+        if (connected) Text("Already connected", style = MaterialTheme.typography.bodySmall)
     }
 }
 

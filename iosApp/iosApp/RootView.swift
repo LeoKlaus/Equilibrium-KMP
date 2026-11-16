@@ -5,18 +5,15 @@ import SwiftUI
 struct RootView: View {
 
     @Environment(HubSession.self) private var session
-    @State private var hasHub = false
 
     var body: some View {
         Group {
-            if hasHub {
+            if session.currentHub != nil {
                 ContentView()
             } else {
-                DiscoverHubsView(onConnected: { hasHub = true })
+                DiscoverHubsView()
             }
         }
-        .onAppear {
-            hasHub = session.currentHub != nil
-        }
+        .task { await session.observe() }
     }
 }

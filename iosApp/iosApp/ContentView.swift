@@ -58,8 +58,7 @@ struct ContentView: View {
             }
         }
         .animation(.default, value: session.currentSceneStatus?.currentScene != nil)
-        .task { await session.observe() }
-        .task {
+        .task(id: session.currentHub?.id) {
             do {
                 try await session.connectToStatusWebsocket()
             } catch {

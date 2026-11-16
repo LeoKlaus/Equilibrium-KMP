@@ -5,6 +5,7 @@ import SwiftUI
 struct DiscoveredServiceView: View {
 
     let service: DiscoveredService
+    var isConnected = false
 
     var body: some View {
         VStack(alignment: .leading) {
@@ -13,6 +14,11 @@ struct DiscoveredServiceView: View {
             Text(verbatim: "\(service.host):\(service.port)")
                 .font(.caption)
                 .foregroundStyle(.secondary)
+            if isConnected {
+                Label("Already connected", systemImage: "checkmark.circle")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
