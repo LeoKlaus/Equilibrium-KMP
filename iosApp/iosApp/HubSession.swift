@@ -143,7 +143,12 @@ final class HubSession {
 
     // MARK: - Commands
 
+    @discardableResult
+    func loadCommands() async throws -> [Command] { try await handler.getCommands() }
+
     func sendCommand(_ id: Int32) async throws { try await handler.sendCommand(id: id) }
+
+    func deleteCommand(_ id: Int32) async throws { try await handler.deleteCommand(id: id) }
 
     /// Whether the status websocket currently reports [device] as powered.
     func isPowered(_ device: Device) -> Bool {

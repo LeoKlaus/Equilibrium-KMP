@@ -35,6 +35,7 @@ private sealed interface SettingsRoute {
     data object Menu : SettingsRoute
     data object Hubs : SettingsRoute
     data object AddHub : SettingsRoute
+    data object Commands : SettingsRoute
     data object Macros : SettingsRoute
 }
 
@@ -55,17 +56,19 @@ fun SettingsScreen(onError: (String) -> Unit) {
     when (backStack.last()) {
         SettingsRoute.Menu -> SettingsMenu(
             onOpenHubs = { push(SettingsRoute.Hubs) },
+            onOpenCommands = { push(SettingsRoute.Commands) },
             onOpenMacros = { push(SettingsRoute.Macros) },
         )
         SettingsRoute.Hubs -> ConnectedHubsScreen(onBack = ::pop, onAddHub = { push(SettingsRoute.AddHub) })
         SettingsRoute.AddHub -> DiscoverHubsScreen(onConnected = ::pop)
+        SettingsRoute.Commands -> CommandListScreen(onBack = ::pop, onError = onError)
         SettingsRoute.Macros -> MacroListScreen(onBack = ::pop, onError = onError)
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SettingsMenu(onOpenHubs: () -> Unit, onOpenMacros: () -> Unit) {
+private fun SettingsMenu(onOpenHubs: () -> Unit, onOpenCommands: () -> Unit, onOpenMacros: () -> Unit) {
     Scaffold(
         contentWindowInsets = WindowInsets(0),
         topBar = { TopAppBar(title = { Text("Settings") }) },
@@ -75,7 +78,7 @@ private fun SettingsMenu(onOpenHubs: () -> Unit, onOpenMacros: () -> Unit) {
             HorizontalDivider()
             MenuRow("Icons", Icons.Filled.Image)
             MenuRow("Bluetooth Devices", Icons.Filled.Bluetooth)
-            MenuRow("Commands", Icons.Filled.Terminal)
+            MenuRow("Commands", Icons.Filled.Terminal, onClick = onOpenCommands)
             MenuRow("Macros", Icons.Filled.Bolt, onClick = onOpenMacros)
         }
     }

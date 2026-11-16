@@ -1,6 +1,7 @@
 package me.wehrfritz.equilibrium.ui
 
 import androidx.compose.runtime.staticCompositionLocalOf
+import me.wehrfritz.equilibrium.api.Command
 import me.wehrfritz.equilibrium.api.Device
 import me.wehrfritz.equilibrium.api.Macro
 import me.wehrfritz.equilibrium.api.Scene
@@ -87,7 +88,11 @@ class EquilibriumSession(
 
     suspend fun updateDevice(device: Device): Device = handler.updateDevice(device)
 
+    suspend fun loadCommands(): List<Command> = handler.getCommands()
+
     suspend fun sendCommand(id: Int) = handler.sendCommand(id)
+
+    suspend fun deleteCommand(id: Int) = handler.deleteCommand(id)
 
     /** Whether the hub's status report currently lists [device] as powered on. */
     fun isPowered(device: Device, status: StatusReport?): Boolean {
