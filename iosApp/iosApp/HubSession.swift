@@ -126,6 +126,16 @@ final class HubSession {
         try await handler.getImage(id: id).toData()
     }
 
+    @discardableResult
+    func loadImages() async throws -> [UserImage] { try await handler.getImages() }
+
+    @discardableResult
+    func uploadImage(fileName: String, contentType: String, data: Data) async throws -> UserImage {
+        try await handler.uploadImage(fileName: fileName, contentType: contentType, bytes: data.toKotlinByteArray())
+    }
+
+    func deleteImage(_ id: Int32) async throws { try await handler.deleteImage(id: id) }
+
     // MARK: - Bluetooth
 
     @discardableResult

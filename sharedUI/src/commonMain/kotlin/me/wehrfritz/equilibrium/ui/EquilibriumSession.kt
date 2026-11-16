@@ -7,12 +7,14 @@ import me.wehrfritz.equilibrium.api.Device
 import me.wehrfritz.equilibrium.api.Macro
 import me.wehrfritz.equilibrium.api.Scene
 import me.wehrfritz.equilibrium.api.ServerInfo
+import me.wehrfritz.equilibrium.api.UserImage
 import me.wehrfritz.equilibrium.api.StatusReport
 import me.wehrfritz.equilibrium.hub.DiscoveredService
 import me.wehrfritz.equilibrium.hub.HubConnectionHandler
 import me.wehrfritz.equilibrium.hub.HubDiscovery
 import me.wehrfritz.equilibrium.hub.HubRepository
 import me.wehrfritz.equilibrium.hub.NoOpHubDiscovery
+import me.wehrfritz.equilibrium.ui.components.PickedImage
 
 /**
  * Compose-side counterpart of the SwiftUI `HubSession` facade. Owns the
@@ -102,6 +104,13 @@ class EquilibriumSession(
     }
 
     suspend fun imageBytes(id: Int): ByteArray = handler.getImage(id)
+
+    suspend fun loadImages(): List<UserImage> = handler.getImages()
+
+    suspend fun uploadImage(image: PickedImage): UserImage =
+        handler.uploadImage(image.fileName, image.contentType, image.bytes)
+
+    suspend fun deleteImage(id: Int) = handler.deleteImage(id)
 
     suspend fun loadBleDevices(): List<BleDevice> = handler.getBleDevices()
 

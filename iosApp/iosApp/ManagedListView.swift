@@ -8,13 +8,15 @@ struct ManagedListView<Item: Hashable>: View {
 
     let title: String
     let noun: String
-    let executeLabel: String
     let load: () async throws -> [Item]
     let itemId: (Item) -> KotlinInt?
     let itemName: (Item) -> String
-    let itemSubtitle: (Item) -> String
-    let execute: (Int32) async throws -> Void
     let delete: (Int32) async throws -> Void
+    var itemSubtitle: ((Item) -> String)?
+    var executeLabel = ""
+    var execute: ((Int32) async throws -> Void)?
+    var reloadToken = 0
+    var leading: (Item) -> AnyView = { _ in AnyView(EmptyView()) }
 
     @State private var items: [Item] = []
     @State private var isLoading = true
@@ -57,33 +59,40 @@ struct ManagedListView<Item: Hashable>: View {
             }
             ForEach(items, id: \.self) { item in
                 Menu {
-                    Button {
-                        perform(item, while: "\(executeLabel.lowercased()) \(noun)", execute)
-                    } label: {
-                        Label("\(executeLabel) \(itemName(item))", systemImage: "paperplane")
+                    if let execute {
+                        Button {
+                            perform(item, while: "\(executeLabel.lowercased()) \(noun)", execute)
+                        } label: {
+                            Label("\(executeLabel) \(itemName(item))", systemImage: "paperplane")
+                        }
+                        Divider()
                     }
-                    Divider()
                     Button(role: .destructive) {
                         itemToDelete = item
                     } label: {
                         Label("Delete \(itemName(item))", systemImage: "trash")
                     }
                 } label: {
-                    VStack(alignment: .leading) {
-                        Text(itemName(item))
-                            .bold()
-                        Text(itemSubtitle(item))
-                            .foregroundStyle(.secondary)
-                            .font(.footnote)
+                    HStack {
+                        leading(item)
+                        VStack(alignment: .leading) {
+                            Text(itemName(item))
+                                .bold()
+                            if let itemSubtitle {
+                                Text(itemSubtitle(item))
+                                    .foregroundStyle(.secondary)
+                                    .font(.footnote)
+                            }
+                        }
+                        Spacer()
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(.rect)
                 }
                 .foregroundStyle(.primary)
             }
         }
         .navigationTitle(title)
-        .task(refresh)
+        .task(id: reloadToken) { await refresh() }
         .refreshable(action: refresh)
         .alert(
             "Delete \(itemToDelete.map(itemName) ?? noun)?",

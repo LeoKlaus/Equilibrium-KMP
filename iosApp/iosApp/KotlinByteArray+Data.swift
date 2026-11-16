@@ -15,3 +15,13 @@ extension KotlinByteArray {
         return data
     }
 }
+
+extension Data {
+    func toKotlinByteArray() -> KotlinByteArray {
+        let array = KotlinByteArray(size: Int32(count))
+        for (index, byte) in enumerated() {
+            array.set(index: Int32(index), value: Int8(bitPattern: byte))
+        }
+        return array
+    }
+}

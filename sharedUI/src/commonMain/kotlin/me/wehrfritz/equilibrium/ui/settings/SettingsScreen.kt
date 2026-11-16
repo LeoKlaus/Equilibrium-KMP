@@ -36,6 +36,7 @@ private sealed interface SettingsRoute {
     data object Hubs : SettingsRoute
     data object AddHub : SettingsRoute
     data object Bluetooth : SettingsRoute
+    data object Images : SettingsRoute
     data object Commands : SettingsRoute
     data object Macros : SettingsRoute
 }
@@ -57,12 +58,14 @@ fun SettingsScreen(onError: (String) -> Unit) {
     when (backStack.last()) {
         SettingsRoute.Menu -> SettingsMenu(
             onOpenHubs = { push(SettingsRoute.Hubs) },
+            onOpenIcons = { push(SettingsRoute.Images) },
             onOpenBluetooth = { push(SettingsRoute.Bluetooth) },
             onOpenCommands = { push(SettingsRoute.Commands) },
             onOpenMacros = { push(SettingsRoute.Macros) },
         )
         SettingsRoute.Hubs -> ConnectedHubsScreen(onBack = ::pop, onAddHub = { push(SettingsRoute.AddHub) })
         SettingsRoute.AddHub -> DiscoverHubsScreen(onConnected = ::pop)
+        SettingsRoute.Images -> IconListScreen(onBack = ::pop, onError = onError)
         SettingsRoute.Bluetooth -> BluetoothDevicesScreen(onBack = ::pop, onError = onError)
         SettingsRoute.Commands -> CommandListScreen(onBack = ::pop, onError = onError)
         SettingsRoute.Macros -> MacroListScreen(onBack = ::pop, onError = onError)
@@ -73,6 +76,7 @@ fun SettingsScreen(onError: (String) -> Unit) {
 @Composable
 private fun SettingsMenu(
     onOpenHubs: () -> Unit,
+    onOpenIcons: () -> Unit,
     onOpenBluetooth: () -> Unit,
     onOpenCommands: () -> Unit,
     onOpenMacros: () -> Unit,
@@ -84,7 +88,7 @@ private fun SettingsMenu(
         Column(Modifier.fillMaxSize().padding(insets)) {
             MenuRow("Connected Hubs", Icons.Filled.Dns, onClick = onOpenHubs)
             HorizontalDivider()
-            MenuRow("Icons", Icons.Filled.Image)
+            MenuRow("Icons", Icons.Filled.Image, onClick = onOpenIcons)
             MenuRow("Bluetooth Devices", Icons.Filled.Bluetooth, onClick = onOpenBluetooth)
             MenuRow("Commands", Icons.Filled.Terminal, onClick = onOpenCommands)
             MenuRow("Macros", Icons.Filled.Bolt, onClick = onOpenMacros)

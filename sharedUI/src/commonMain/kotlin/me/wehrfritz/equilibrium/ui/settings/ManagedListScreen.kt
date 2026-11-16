@@ -1,8 +1,11 @@
 package me.wehrfritz.equilibrium.ui.settings
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,7 +32,6 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,15 +49,18 @@ import kotlinx.coroutines.launch
 fun <T> ManagedListScreen(
     title: String,
     noun: String,
-    executeLabel: String,
     load: suspend () -> List<T>,
     itemId: (T) -> Int?,
     itemName: (T) -> String,
-    itemSubtitle: (T) -> String,
-    onExecute: suspend (Int) -> Unit,
     onDelete: suspend (Int) -> Unit,
     onBack: () -> Unit,
     onError: (String) -> Unit,
+    itemSubtitle: (T) -> String? = { null },
+    executeLabel: String = "",
+    onExecute: (suspend (Int) -> Unit)? = null,
+    reloadKey: Int = 0,
+    leading: @Composable (T) -> Unit = {},
+    topBarActions: @Composable RowScope.() -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     var items by remember { mutableStateOf<List<T>>(emptyList()) }
@@ -92,7 +97,7 @@ fun <T> ManagedListScreen(
         }
     }
 
-    LaunchedEffect(Unit) { refresh() }
+    LaunchedEffect(reloadKey) { refresh() }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
@@ -104,6 +109,7 @@ fun <T> ManagedListScreen(
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 },
+                actions = topBarActions,
             )
         },
     ) { insets ->
@@ -131,8 +137,11 @@ fun <T> ManagedListScreen(
                         name = itemName(item),
                         subtitle = itemSubtitle(item),
                         executeLabel = executeLabel,
-                        onExecute = { withId(item, "Couldn't ${executeLabel.lowercase()} $noun", onExecute) },
+                        onExecute = onExecute?.let { execute ->
+                            { withId(item, "Couldn't ${executeLabel.lowercase()} $noun", execute) }
+                        },
                         onDelete = { pendingDelete = item },
+                        leading = { leading(item) },
                     )
                     HorizontalDivider()
                 }
@@ -161,31 +170,41 @@ fun <T> ManagedListScreen(
 @Composable
 private fun ManagedRow(
     name: String,
-    subtitle: String,
+    subtitle: String?,
     executeLabel: String,
-    onExecute: () -> Unit,
+    onExecute: (() -> Unit)?,
     onDelete: () -> Unit,
+    leading: @Composable () -> Unit,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
 
     Box {
-        Column(
+        Row(
             Modifier.fillMaxWidth().clickable { menuOpen = true }.padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Text(
-                subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            leading()
+            Column {
+                Text(name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                if (subtitle != null) {
+                    Text(
+                        subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
         }
 
         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-            DropdownMenuItem(
-                text = { Text("$executeLabel $name") },
-                leadingIcon = { Icon(Icons.Filled.Send, contentDescription = null) },
-                onClick = { menuOpen = false; onExecute() },
-            )
+            if (onExecute != null) {
+                DropdownMenuItem(
+                    text = { Text("$executeLabel $name") },
+                    leadingIcon = { Icon(Icons.Filled.Send, contentDescription = null) },
+                    onClick = { menuOpen = false; onExecute() },
+                )
+            }
             DropdownMenuItem(
                 text = { Text("Delete $name", color = MaterialTheme.colorScheme.error) },
                 leadingIcon = {
