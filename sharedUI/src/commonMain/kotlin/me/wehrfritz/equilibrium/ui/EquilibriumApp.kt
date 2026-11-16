@@ -8,6 +8,8 @@ import androidx.compose.runtime.remember
 import me.wehrfritz.equilibrium.hub.HubDiscovery
 import me.wehrfritz.equilibrium.hub.HubRepository
 import me.wehrfritz.equilibrium.hub.NoOpHubDiscovery
+import me.wehrfritz.equilibrium.storage.AppSettings
+import me.wehrfritz.equilibrium.storage.KeyValueStore
 import me.wehrfritz.equilibrium.ui.hub.DiscoverHubsScreen
 import me.wehrfritz.equilibrium.ui.theme.EquilibriumTheme
 
@@ -17,11 +19,15 @@ import me.wehrfritz.equilibrium.ui.theme.EquilibriumTheme
  */
 @Composable
 fun EquilibriumApp(
-    repository: HubRepository,
+    store: KeyValueStore,
     discovery: HubDiscovery = NoOpHubDiscovery(),
 ) {
-    val session = remember(repository, discovery) {
-        EquilibriumSession(repository = repository, discovery = discovery)
+    val session = remember(store, discovery) {
+        EquilibriumSession(
+            repository = HubRepository(store),
+            settings = AppSettings(store),
+            discovery = discovery,
+        )
     }
 
     EquilibriumTheme {

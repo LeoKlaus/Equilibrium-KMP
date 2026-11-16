@@ -2,6 +2,8 @@ import SwiftUI
 
 struct SettingsView: View {
 
+    @AppStorage("invertImagesInDarkMode") private var invertImagesInDarkMode = true
+
     var body: some View {
         NavigationStack {
             List {
@@ -34,6 +36,12 @@ struct SettingsView: View {
                     } label: {
                         Label("Macros", systemImage: "command")
                     }
+                }
+
+                Section {
+                    Toggle("Invert Images in Dark Mode", isOn: $invertImagesInDarkMode)
+                } footer: {
+                    Text("Inverts all images for scenes and devices while in dark mode (especially useful for black & white icons).")
                 }
             }
             .navigationTitle("Settings")

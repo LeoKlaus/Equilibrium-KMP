@@ -18,9 +18,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.toMutableStateList
@@ -29,6 +32,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
+import me.wehrfritz.equilibrium.ui.LocalEquilibriumSession
 import me.wehrfritz.equilibrium.ui.hub.DiscoverHubsScreen
 
 private sealed interface SettingsRoute {
@@ -92,6 +96,8 @@ private fun SettingsMenu(
             MenuRow("Bluetooth Devices", Icons.Filled.Bluetooth, onClick = onOpenBluetooth)
             MenuRow("Commands", Icons.Filled.Terminal, onClick = onOpenCommands)
             MenuRow("Macros", Icons.Filled.Bolt, onClick = onOpenMacros)
+            HorizontalDivider()
+            InvertImagesRow()
         }
     }
 }
@@ -111,5 +117,21 @@ private fun MenuRow(label: String, icon: ImageVector, onClick: (() -> Unit)? = n
         trailingContent = if (enabled) ({
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
         }) else null,
+    )
+}
+
+@Composable
+private fun InvertImagesRow() {
+    val settings = LocalEquilibriumSession.current.settings
+    val invert by settings.invertImagesInDarkMode.collectAsState()
+    ListItem(
+        headlineContent = { Text("Invert Images in Dark Mode") },
+        supportingContent = {
+            Text(
+                "Inverts all images for scenes and devices while in dark mode " +
+                    "(especially useful for black & white icons).",
+            )
+        },
+        trailingContent = { Switch(checked = invert, onCheckedChange = settings::setInvertImagesInDarkMode) },
     )
 }

@@ -14,6 +14,7 @@ import me.wehrfritz.equilibrium.hub.HubConnectionHandler
 import me.wehrfritz.equilibrium.hub.HubDiscovery
 import me.wehrfritz.equilibrium.hub.HubRepository
 import me.wehrfritz.equilibrium.hub.NoOpHubDiscovery
+import me.wehrfritz.equilibrium.storage.AppSettings
 import me.wehrfritz.equilibrium.ui.components.PickedImage
 
 /**
@@ -23,6 +24,7 @@ import me.wehrfritz.equilibrium.ui.components.PickedImage
  */
 class EquilibriumSession(
     val repository: HubRepository,
+    val settings: AppSettings,
     val discovery: HubDiscovery = NoOpHubDiscovery(),
     val handler: HubConnectionHandler = HubConnectionHandler(repository),
 ) {
