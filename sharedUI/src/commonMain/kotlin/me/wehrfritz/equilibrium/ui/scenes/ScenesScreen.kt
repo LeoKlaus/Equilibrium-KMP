@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Stop
@@ -47,6 +48,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import me.wehrfritz.equilibrium.api.Scene
 import me.wehrfritz.equilibrium.ui.LocalEquilibriumSession
+import me.wehrfritz.equilibrium.ui.components.DeleteConfirmDialog
 
 private sealed interface ScenesRoute {
     data object List : ScenesRoute
@@ -114,6 +116,7 @@ private fun ScenesList(
     val scenes by session.scenes.collectAsState()
     val status by session.currentSceneStatus.collectAsState()
     var loading by remember { mutableStateOf(true) }
+    var pendingDelete by remember { mutableStateOf<Scene?>(null) }
 
     suspend fun refresh() {
         loading = true
@@ -156,6 +159,28 @@ private fun ScenesList(
         }
     }
 
+    fun delete(scene: Scene) {
+        val id = scene.id
+        if (id == null) { onError("Scene ${scene.name.orEmpty()} has no ID"); return }
+        scope.launch {
+            try {
+                session.deleteScene(id)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                onError("Couldn't delete scene: ${e.message ?: e::class.simpleName}")
+            }
+        }
+    }
+
+    pendingDelete?.let { scene ->
+        DeleteConfirmDialog(
+            name = scene.name ?: "Scene",
+            onConfirm = { pendingDelete = null; delete(scene) },
+            onDismiss = { pendingDelete = null },
+        )
+    }
+
     Scaffold(
         contentWindowInsets = WindowInsets(0),
         topBar = { TopAppBar(title = { Text("Scenes") }) },
@@ -191,6 +216,7 @@ private fun ScenesList(
                     onStart = { start(scene) },
                     onStop = ::stop,
                     onEdit = { onEdit(scene) },
+                    onDelete = { pendingDelete = scene },
                 )
                 HorizontalDivider()
             }
@@ -207,6 +233,7 @@ private fun SceneRow(
     onStart: () -> Unit,
     onStop: () -> Unit,
     onEdit: () -> Unit,
+    onDelete: () -> Unit,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     val isCurrent = status?.currentScene == scene
@@ -239,6 +266,13 @@ private fun SceneRow(
                 text = { Text("Edit ${scene.name ?: "Scene"}") },
                 leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
                 onClick = { menuOpen = false; onEdit() },
+            )
+            DropdownMenuItem(
+                text = { Text("Delete ${scene.name ?: "Scene"}", color = MaterialTheme.colorScheme.error) },
+                leadingIcon = {
+                    Icon(Icons.Filled.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                },
+                onClick = { menuOpen = false; onDelete() },
             )
         }
     }

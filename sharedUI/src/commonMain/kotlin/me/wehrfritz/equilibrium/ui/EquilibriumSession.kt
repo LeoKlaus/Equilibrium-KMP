@@ -93,6 +93,8 @@ class EquilibriumSession(
 
     suspend fun updateDevice(device: Device): Device = handler.updateDevice(device)
 
+    suspend fun deleteDevice(id: Int) = handler.deleteDevice(id)
+
     suspend fun loadCommands(): List<Command> = handler.getCommands()
 
     suspend fun sendCommand(id: Int) = handler.sendCommand(id)

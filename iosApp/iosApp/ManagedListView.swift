@@ -94,18 +94,11 @@ struct ManagedListView<Item: Hashable>: View {
         .navigationTitle(title)
         .task(id: reloadToken) { await refresh() }
         .refreshable(action: refresh)
-        .alert(
-            "Delete \(itemToDelete.map(itemName) ?? noun)?",
-            isPresented: Binding(get: { itemToDelete != nil }, set: { if !$0 { itemToDelete = nil } }),
-            presenting: itemToDelete
-        ) { item in
-            Button("Delete", role: .destructive) {
-                perform(item, while: "deleting \(noun)") { id in
-                    try await delete(id)
-                    items.removeAll { itemId($0)?.int32Value == id }
-                }
+        .deleteAlert($itemToDelete, name: itemName) { item in
+            perform(item, while: "deleting \(noun)") { id in
+                try await delete(id)
+                items.removeAll { itemId($0)?.int32Value == id }
             }
-            Button("Cancel", role: .cancel) {}
         }
     }
 }

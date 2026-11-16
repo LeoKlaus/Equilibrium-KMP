@@ -10,6 +10,7 @@ struct DevicesView: View {
 
     @State private var isLoading = true
     @State private var showDeviceCreationSheet = false
+    @State private var deviceToDelete: Device?
 
     @Sendable
     private func getDevices() async {
@@ -28,6 +29,20 @@ struct DevicesView: View {
                 try await session.sendCommand(id)
             } catch {
                 errorHandler.handle(error, while: "sending command")
+            }
+        }
+    }
+
+    private func deleteDevice(_ device: Device) {
+        guard let id = device.id else {
+            errorHandler.handle("\(device.name) has no ID", while: "deleting device")
+            return
+        }
+        Task {
+            do {
+                try await session.deleteDevice(id.int32Value)
+            } catch {
+                errorHandler.handle(error, while: "deleting device")
             }
         }
     }
@@ -72,6 +87,11 @@ struct DevicesView: View {
                         NavigationLink(destination: CreateDeviceView(device: device)) {
                             Label("Edit \(device.name)", systemImage: "pencil")
                         }
+                        Button(role: .destructive) {
+                            deviceToDelete = device
+                        } label: {
+                            Label("Delete \(device.name)", systemImage: "trash")
+                        }
                     }
                 }
             }
@@ -79,6 +99,7 @@ struct DevicesView: View {
             .toolbarTitleDisplayMode(.inlineLarge)
             .task(id: session.currentHub?.id) { await getDevices() }
             .refreshable(action: getDevices)
+            .deleteAlert($deviceToDelete, name: { $0.name }, onDelete: deleteDevice)
             .sheet(isPresented: $showDeviceCreationSheet) {
                 NavigationStack {
                     CreateDeviceView()

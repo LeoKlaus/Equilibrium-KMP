@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material3.CircularProgressIndicator
@@ -21,6 +22,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -48,6 +50,7 @@ import me.wehrfritz.equilibrium.api.Device
 import me.wehrfritz.equilibrium.api.RemoteButton
 import me.wehrfritz.equilibrium.api.commandId
 import me.wehrfritz.equilibrium.ui.LocalEquilibriumSession
+import me.wehrfritz.equilibrium.ui.components.DeleteConfirmDialog
 
 private sealed interface DevicesRoute {
     data object List : DevicesRoute
@@ -115,6 +118,7 @@ private fun DevicesList(
     val devices by session.devices.collectAsState()
     var loading by remember { mutableStateOf(true) }
     var refreshing by remember { mutableStateOf(false) }
+    var pendingDelete by remember { mutableStateOf<Device?>(null) }
 
     suspend fun refresh() {
         loading = true
@@ -141,6 +145,28 @@ private fun DevicesList(
                 onError("Couldn't send command: ${e.message ?: e::class.simpleName}")
             }
         }
+    }
+
+    fun delete(device: Device) {
+        val id = device.id
+        if (id == null) { onError("${device.name} has no ID"); return }
+        scope.launch {
+            try {
+                session.deleteDevice(id)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                onError("Couldn't delete device: ${e.message ?: e::class.simpleName}")
+            }
+        }
+    }
+
+    pendingDelete?.let { device ->
+        DeleteConfirmDialog(
+            name = device.name,
+            onConfirm = { pendingDelete = null; delete(device) },
+            onDismiss = { pendingDelete = null },
+        )
     }
 
     Scaffold(
@@ -187,6 +213,7 @@ private fun DevicesList(
                         onOpen = { onOpen(device) },
                         onCommand = ::sendCommand,
                         onEdit = { onEdit(device) },
+                        onDelete = { pendingDelete = device },
                     )
                     HorizontalDivider()
                 }
@@ -202,6 +229,7 @@ private fun DeviceRow(
     onOpen: () -> Unit,
     onCommand: (Int) -> Unit,
     onEdit: () -> Unit,
+    onDelete: () -> Unit,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     val toggleId = device.commandId(RemoteButton.POWER_TOGGLE)
@@ -232,6 +260,13 @@ private fun DeviceRow(
                 text = { Text("Edit ${device.name}") },
                 leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
                 onClick = { menuOpen = false; onEdit() },
+            )
+            DropdownMenuItem(
+                text = { Text("Delete ${device.name}", color = MaterialTheme.colorScheme.error) },
+                leadingIcon = {
+                    Icon(Icons.Filled.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                },
+                onClick = { menuOpen = false; onDelete() },
             )
         }
     }

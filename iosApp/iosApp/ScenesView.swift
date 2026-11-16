@@ -12,6 +12,7 @@ struct ScenesView: View {
     @State private var navigationPath = NavigationPath()
     @State private var isLoading = true
     @State private var showSceneCreationSheet = false
+    @State private var sceneToDelete: SharedLogic.Scene?
 
     @Sendable
     private func getScenes() async {
@@ -44,6 +45,20 @@ struct ScenesView: View {
                 try await session.stopCurrentScene()
             } catch {
                 errorHandler.handle(error, while: "stopping scene")
+            }
+        }
+    }
+
+    private func deleteScene(_ scene: SharedLogic.Scene) {
+        guard let id = scene.id else {
+            errorHandler.handle("Scene \(scene.name ?? "") has no ID", while: "deleting scene")
+            return
+        }
+        Task {
+            do {
+                try await session.deleteScene(id.int32Value)
+            } catch {
+                errorHandler.handle(error, while: "deleting scene")
             }
         }
     }
@@ -83,6 +98,11 @@ struct ScenesView: View {
                         NavigationLink(destination: CreateSceneView(scene: scene)) {
                             Label("Edit \(scene.name ?? "Scene")", systemImage: "pencil")
                         }
+                        Button(role: .destructive) {
+                            sceneToDelete = scene
+                        } label: {
+                            Label("Delete \(scene.name ?? "Scene")", systemImage: "trash")
+                        }
                     }
                 }
             }
@@ -90,6 +110,7 @@ struct ScenesView: View {
             .toolbarTitleDisplayMode(.inlineLarge)
             .task(id: session.currentHub?.id) { await getScenes() }
             .refreshable(action: getScenes)
+            .deleteAlert($sceneToDelete, name: { $0.name ?? "Scene" }, onDelete: deleteScene)
             .sheet(isPresented: $showSceneCreationSheet) {
                 NavigationStack {
                     CreateSceneView()
