@@ -88,7 +88,7 @@ struct ScenesView: View {
             }
             .navigationTitle("Scenes")
             .toolbarTitleDisplayMode(.inlineLarge)
-            .task(getScenes)
+            .task(id: session.currentHub?.id) { await getScenes() }
             .refreshable(action: getScenes)
             .sheet(isPresented: $showSceneCreationSheet) {
                 NavigationStack {

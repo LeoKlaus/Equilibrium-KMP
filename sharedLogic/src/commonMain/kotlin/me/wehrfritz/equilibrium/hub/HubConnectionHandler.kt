@@ -122,6 +122,9 @@ class HubConnectionHandler internal constructor(
     private fun applyHub(service: DiscoveredService?) {
         activeHubId = service?.id
         _apiHandler.value = makeHandler(service)
+        _scenes.value = emptyList()
+        _devices.value = emptyList()
+        _currentSceneStatus.value = null
     }
 
     private fun makeHandler(service: DiscoveredService?): EquilibriumApiHandler? =

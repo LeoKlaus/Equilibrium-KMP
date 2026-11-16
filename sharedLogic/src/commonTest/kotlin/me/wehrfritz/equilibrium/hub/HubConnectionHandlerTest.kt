@@ -73,6 +73,18 @@ class HubConnectionHandlerTest {
     }
 
     @Test
+    fun switchingHubClearsCachedScenesAndDevices() = runTest {
+        val h = handler(repoWithSelectedHub()) { json("""[{"id":1,"name":"Movie","type":"display"}]""") }
+        h.getScenes()
+        h.getDevices()
+
+        h.switchToHub(DiscoveredService(name = "Other", host = "other.local", port = 8000))
+
+        assertEquals(emptyList(), h.scenes.value)
+        assertEquals(emptyList(), h.devices.value)
+    }
+
+    @Test
     fun getDevicesCachesIntoStateFlow() = runTest {
         val h = handler(repoWithSelectedHub()) { json("""[{"name":"TV","type":"display"}]""") }
 

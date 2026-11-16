@@ -77,7 +77,7 @@ struct DevicesView: View {
             }
             .navigationTitle("Devices")
             .toolbarTitleDisplayMode(.inlineLarge)
-            .task(getDevices)
+            .task(id: session.currentHub?.id) { await getDevices() }
             .refreshable(action: getDevices)
             .sheet(isPresented: $showDeviceCreationSheet) {
                 NavigationStack {
