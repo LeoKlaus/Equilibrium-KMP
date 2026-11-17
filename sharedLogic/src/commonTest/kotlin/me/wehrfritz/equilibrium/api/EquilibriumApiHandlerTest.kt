@@ -73,8 +73,8 @@ class EquilibriumApiHandlerTest {
 
     @Test
     fun putSendsTheBodyAndDecodesADifferentResponseType() = runTest {
-        val api = handler { json("""{"is_default":false,"layout":{"columns":5,"pages":[{"id":"p","rows":1}]}}""") }
-        val layout = Layout(columns = 5, pages = listOf(LayoutPage("p", 1)))
+        val api = handler { json("""{"is_default":false,"layout":{"pages":[{"id":"p","columns":5,"rows":1}]}}""") }
+        val layout = Layout(pages = listOf(LayoutPage("p", 5, 1)))
 
         val response: LayoutResponse = api.put(ApiEndpoint.DeviceLayout(3), layout)
 
@@ -86,7 +86,7 @@ class EquilibriumApiHandlerTest {
 
     @Test
     fun deleteAsDecodesTheResponseBody() = runTest {
-        val api = handler { json("""{"is_default":true,"layout":{"columns":5,"pages":[{"id":"p","rows":1}]}}""") }
+        val api = handler { json("""{"is_default":true,"layout":{"pages":[{"id":"p","columns":5,"rows":1}]}}""") }
 
         val response = api.deleteAs<LayoutResponse>(ApiEndpoint.SceneLayout(2))
 

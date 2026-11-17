@@ -73,7 +73,7 @@ fun RowScope.LayoutEditActions(isDefault: Boolean, onReset: () -> Unit, onSave: 
     }
 }
 
-/** Edit-mode controls: grid size (columns for the layout, rows for the visible page) and adding or removing components. */
+/** Edit-mode controls: grid size of the visible page, and adding or removing components. */
 @Composable
 internal fun LayoutEditPanel(editor: LayoutEditor, layout: Layout, pageIndex: Int, selected: String?, onMessage: (String) -> Unit) {
     val catalog by editor.catalog.collectAsState()
@@ -82,11 +82,9 @@ internal fun LayoutEditPanel(editor: LayoutEditor, layout: Layout, pageIndex: In
 
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-            Stepper("Columns", layout.columns, layout.minColumns, catalog?.maxColumns ?: layout.columns, editor::setColumns)
-            Stepper(
-                if (layout.pages.size > 1) "Rows (page ${pageIndex + 1})" else "Rows",
-                page.rows, page.minRows, catalog?.maxRows ?: page.rows,
-            ) { editor.setRows(page.id, it) }
+            val suffix = if (layout.pages.size > 1) " (page ${pageIndex + 1})" else ""
+            Stepper("Columns$suffix", page.columns, page.minColumns, catalog?.maxColumns ?: page.columns) { editor.setColumns(page.id, it) }
+            Stepper("Rows$suffix", page.rows, page.minRows, catalog?.maxRows ?: page.rows) { editor.setRows(page.id, it) }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
             TextButton(onClick = { picking = true }) {

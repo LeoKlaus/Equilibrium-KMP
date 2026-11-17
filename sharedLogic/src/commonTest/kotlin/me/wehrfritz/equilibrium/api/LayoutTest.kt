@@ -16,9 +16,8 @@ class LayoutTest {
     private val sample = """
         {
           "version": 1,
-          "columns": 5,
           "pages": [
-            {"id": "page-1", "rows": 8, "cells": [
+            {"id": "page-1", "columns": 5, "rows": 8, "cells": [
               {"id": "input-1", "type": "button", "x": 0, "y": 0, "w": 2, "h": 1,
                "config": {"command_id": 101, "label": "HDMI 1", "icon_id": 4}},
               {"id": "channel", "type": "rocker", "x": 0, "y": 1, "w": 1, "h": 3,
@@ -30,8 +29,8 @@ class LayoutTest {
               {"id": "colors", "type": "colors", "x": 0, "y": 5, "w": 5, "h": 1,
                "config": {"red": {"command_id": 10}, "blue": {"command_id": 11}}}
             ]},
-            {"id": "page-2", "rows": 4, "cells": [
-              {"id": "numpad", "type": "numpad", "x": 1, "y": 0, "w": 3, "h": 4,
+            {"id": "page-2", "columns": 3, "rows": 4, "cells": [
+              {"id": "numpad", "type": "numpad", "x": 0, "y": 0, "w": 3, "h": 4,
                "config": {"digits": {"0": {"command_id": 20}, "9": {"command_id": 29}}}}
             ]}
           ]
@@ -46,7 +45,7 @@ class LayoutTest {
     fun decodesEveryComponentType() {
         val layout = decode(sample)
 
-        assertEquals(5, layout.columns)
+        assertEquals(listOf(5, 3), layout.pages.map { it.columns })
         assertEquals(listOf("page-1", "page-2"), layout.pages.map { it.id })
         assertEquals(
             LayoutComponent.Button(Slot(commandId = 101, label = "HDMI 1", iconId = 4)),
@@ -85,8 +84,7 @@ class LayoutTest {
     @Test
     fun encodingDropsUnsetSlotsAndConfigKeys() {
         val layout = Layout(
-            columns = 5,
-            pages = listOf(LayoutPage("p", 3, listOf(LayoutCell("d", 1, 0, 3, 3, LayoutComponent.Dpad(up = Slot(1)))))),
+            pages = listOf(LayoutPage("p", columns = 5, rows = 3, cells = listOf(LayoutCell("d", 1, 0, 3, 3, LayoutComponent.Dpad(up = Slot(1)))))),
         )
 
         val text = equilibriumJson.encodeToString(Layout.serializer(), layout)
@@ -99,7 +97,7 @@ class LayoutTest {
         val config = buildJsonObject {
             put("anything", JsonPrimitive("goes"))
         }
-        val text = """{"columns":5,"pages":[{"id":"p","rows":2,"cells":[
+        val text = """{"pages":[{"id":"p","columns":5,"rows":2,"cells":[
             {"id":"w","type":"gauge","x":0,"y":0,"w":2,"h":2,"config":{"anything":"goes"}}]}]}"""
 
         val layout = decode(text)
@@ -111,7 +109,7 @@ class LayoutTest {
 
     @Test
     fun malformedConfigOfAKnownTypeFallsBackToUnknown() {
-        val text = """{"columns":5,"pages":[{"id":"p","rows":3,"cells":[
+        val text = """{"pages":[{"id":"p","columns":5,"rows":3,"cells":[
             {"id":"d","type":"dpad","x":0,"y":0,"w":3,"h":3,"config":{"up":5}}]}]}"""
 
         val component = cell(decode(text), "d").component
@@ -123,7 +121,7 @@ class LayoutTest {
 
     @Test
     fun missingConfigAndVersionUseDefaults() {
-        val layout = decode("""{"columns":3,"pages":[{"id":"p","rows":1,"cells":[
+        val layout = decode("""{"pages":[{"id":"p","columns":3,"rows":1,"cells":[
             {"id":"b","type":"button","x":0,"y":0,"w":1,"h":1}]}]}""")
 
         assertEquals(LAYOUT_VERSION, layout.version)
@@ -133,7 +131,7 @@ class LayoutTest {
     @Test
     fun decodesLayoutResponseAndCatalog() {
         val response = equilibriumJson.decodeFromString<LayoutResponse>(
-            """{"is_default":true,"layout":{"version":1,"columns":5,"pages":[{"id":"page-1","rows":1,"cells":[]}]}}""",
+            """{"is_default":true,"layout":{"version":1,"pages":[{"id":"page-1","columns":5,"rows":1,"cells":[]}]}}""",
         )
         val catalog = equilibriumJson.decodeFromString<LayoutCatalog>(
             """{"max_columns":12,"max_rows":30,"max_pages":8,"components":[
@@ -142,7 +140,7 @@ class LayoutTest {
         )
 
         assertTrue(response.isDefault)
-        assertEquals(1, response.layout.pages.single().rows)
+        assertEquals(listOf(5, 1), response.layout.pages.single().let { listOf(it.columns, it.rows) })
         assertEquals(ComponentInfo("dpad", 3, 3, 6, 6), catalog.components[0])
         assertEquals(ComponentInfo("button", 1, 1), catalog.components[1])
         assertEquals(listOf(12, 30, 8), listOf(catalog.maxColumns, catalog.maxRows, catalog.maxPages))
@@ -152,13 +150,13 @@ class LayoutTest {
         LayoutCell(id, x, y, w, h, LayoutComponent.Button())
 
     private fun layoutOf(vararg cells: LayoutCell, columns: Int = 4, rows: Int = 3) =
-        Layout(columns = columns, pages = listOf(LayoutPage("p", rows, cells.toList())))
+        Layout(pages = listOf(LayoutPage("p", columns, rows, cells.toList())))
 
     @Test
     fun newCellIdsAreUniqueAcrossPages() {
-        val layout = Layout(columns = 2, pages = listOf(
-            LayoutPage("a", 1, listOf(button("button-1", 0, 0))),
-            LayoutPage("b", 1, listOf(button("button-2", 0, 0))),
+        val layout = Layout(pages = listOf(
+            LayoutPage("a", 2, 1, listOf(button("button-1", 0, 0))),
+            LayoutPage("b", 2, 1, listOf(button("button-2", 0, 0))),
         ))
 
         assertEquals("button-3", layout.newCellId("button"))

@@ -227,12 +227,12 @@ class HubConnectionHandlerTest {
         assertEquals(emptyList(), repo.hubs.value)
     }
 
-    private val layoutResponse = """{"is_default":true,"layout":{"columns":5,"pages":[{"id":"page-1","rows":1,"cells":[]}]}}"""
+    private val layoutResponse = """{"is_default":true,"layout":{"pages":[{"id":"page-1","columns":5,"rows":1,"cells":[]}]}}"""
 
     @Test
     fun layoutMethodsUseTheDeviceAndSceneLayoutEndpoints() = runTest {
         val h = handler(repoWithSelectedHub()) { json(layoutResponse) }
-        val layout = Layout(columns = 5, pages = listOf(LayoutPage("page-1", 1)))
+        val layout = Layout(pages = listOf(LayoutPage("page-1", 5, 1)))
 
         h.getDeviceLayout(1)
         h.saveDeviceLayout(1, layout)

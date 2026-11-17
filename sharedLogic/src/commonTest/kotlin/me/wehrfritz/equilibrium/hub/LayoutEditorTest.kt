@@ -17,8 +17,8 @@ import kotlin.test.assertNull
 class LayoutEditorTest {
 
     private val button = LayoutCell("b", x = 3, y = 2, w = 2, h = 1, component = LayoutComponent.Button(Slot(1)))
-    private val initial = Layout(columns = 5, pages = listOf(LayoutPage("p1", rows = 4, cells = listOf(button)), LayoutPage("p2", rows = 2)))
-    private val default = Layout(columns = 5, pages = listOf(LayoutPage("default", rows = 1)))
+    private val initial = Layout(pages = listOf(LayoutPage("p1", columns = 5, rows = 4, cells = listOf(button)), LayoutPage("p2", columns = 3, rows = 2)))
+    private val default = Layout(pages = listOf(LayoutPage("default", columns = 5, rows = 1)))
     private val catalog = LayoutCatalog(
         maxColumns = 8, maxRows = 10, maxPages = 4,
         components = listOf(ComponentInfo("button", 1, 1), ComponentInfo("dpad", 3, 3, 6, 6)),
@@ -74,26 +74,30 @@ class LayoutEditorTest {
         assertNull(editor.draft.value)
     }
 
+    private fun Layout.columns() = pages.map { it.columns }
+
     @Test
-    fun resizingChangesOnlyTheDraft() = runTest {
+    fun resizingChangesOnlyTheDraftAndOnlyThatPage() = runTest {
         val editor = editing()
 
-        editor.setColumns(8)
+        editor.setColumns("p2", 6)
         editor.setRows("p2", 6)
 
-        assertEquals(8, editor.draft.value?.columns)
+        assertEquals(listOf(5, 6), editor.draft.value?.columns())
         assertEquals(listOf(4, 6), editor.draft.value?.pages?.map { it.rows })
-        assertEquals(5, editor.saved.value?.layout?.columns)
+        assertEquals(listOf(5, 3), editor.saved.value?.layout?.columns())
     }
 
     @Test
     fun resizingStaysWithinTheCatalogLimitsAndNeverCutsOffCells() = runTest {
         val editor = editing()
 
-        editor.setColumns(99)
-        assertEquals(8, editor.draft.value?.columns)
-        editor.setColumns(1)
-        assertEquals(5, editor.draft.value?.columns)
+        editor.setColumns("p1", 99)
+        assertEquals(8, editor.draft.value?.pages?.first()?.columns)
+        editor.setColumns("p1", 1)
+        assertEquals(5, editor.draft.value?.pages?.first()?.columns)
+        editor.setColumns("p2", 0)
+        assertEquals(1, editor.draft.value?.pages?.last()?.columns)
 
         editor.setRows("p1", 99)
         assertEquals(10, editor.draft.value?.pages?.first()?.rows)
@@ -106,24 +110,24 @@ class LayoutEditorTest {
     @Test
     fun cancelDiscardsTheDraft() = runTest {
         val editor = editing()
-        editor.setColumns(7)
+        editor.setColumns("p1", 7)
 
         editor.cancel()
 
         assertNull(editor.draft.value)
-        assertEquals(5, editor.saved.value?.layout?.columns)
+        assertEquals(listOf(5, 3), editor.saved.value?.layout?.columns())
         assertEquals(emptyList(), saves)
     }
 
     @Test
     fun savePersistsTheDraftAndLeavesEditMode() = runTest {
         val editor = editing()
-        editor.setColumns(7)
+        editor.setColumns("p1", 7)
 
         editor.save()
 
-        assertEquals(7, saves.single().columns)
-        assertEquals(7, editor.saved.value?.layout?.columns)
+        assertEquals(listOf(7, 3), saves.single().columns())
+        assertEquals(listOf(7, 3), editor.saved.value?.layout?.columns())
         assertEquals(false, editor.saved.value?.isDefault)
         assertNull(editor.draft.value)
     }
@@ -131,7 +135,7 @@ class LayoutEditorTest {
     @Test
     fun resetReplacesTheSavedLayoutWithTheDefaultAndLeavesEditMode() = runTest {
         val editor = editing()
-        editor.setColumns(7)
+        editor.setColumns("p1", 7)
 
         editor.reset()
 

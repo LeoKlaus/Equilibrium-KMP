@@ -108,7 +108,7 @@ private fun LayoutPages(
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Column(modifier.fillMaxSize()) {
             HorizontalPager(pagerState, Modifier.weight(1f)) { index ->
-                PageGrid(layout.columns, layout.pages[index], editing, selected, editor::select, actions)
+                PageGrid(layout.pages[index], editing, selected, editor::select, actions)
             }
             if (editing) LayoutEditPanel(editor, layout, pagerState.currentPage, selected, onMessage)
             if (layout.pages.size > 1) PageDots(pagerState)
@@ -118,7 +118,6 @@ private fun LayoutPages(
 
 @Composable
 private fun PageGrid(
-    columns: Int,
     page: LayoutPage,
     editing: Boolean,
     selected: String?,
@@ -130,7 +129,7 @@ private fun PageGrid(
 
         val available = DpSize(maxWidth - GridPadding * 2, maxHeight - GridPadding * 2)
         val cellSize = minOf(
-            (available.width - GridGap * (columns - 1)) / columns,
+            (available.width - GridGap * (page.columns - 1)) / page.columns,
             (available.height - GridGap * (page.rows - 1)) / page.rows,
             MaxCellSize,
         ).coerceAtLeast(0.dp)
@@ -139,8 +138,8 @@ private fun PageGrid(
         Box(
             Modifier
                 .align(Alignment.Center)
-                .size(cellSize.span(columns), cellSize.span(page.rows))
-                .drawBehind { if (editing) drawGridSlots(columns, page.rows, cellSize.toPx(), GridGap.toPx(), slotColor) }
+                .size(cellSize.span(page.columns), cellSize.span(page.rows))
+                .drawBehind { if (editing) drawGridSlots(page.columns, page.rows, cellSize.toPx(), GridGap.toPx(), slotColor) }
                 .pointerInput(editing) { if (editing) detectTapGestures { onSelect(null) } },
         ) {
             page.cells.forEach { cell ->

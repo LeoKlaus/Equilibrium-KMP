@@ -20,13 +20,13 @@ const val LAYOUT_VERSION = 1
 @Serializable
 data class Layout(
     @EncodeDefault val version: Int = LAYOUT_VERSION,
-    val columns: Int,
     val pages: List<LayoutPage>,
 )
 
 @Serializable
 data class LayoutPage(
     val id: String,
+    val columns: Int,
     val rows: Int,
     val cells: List<LayoutCell> = emptyList(),
 )
@@ -41,16 +41,17 @@ data class LayoutCell(
     val component: LayoutComponent,
 )
 
-/** The smallest column count that still contains every cell. */
-val Layout.minColumns: Int
-    get() = maxOf(1, pages.maxOf { page -> page.cells.maxOfOrNull { it.x + it.w } ?: 0 })
+/** The smallest column count that still contains every cell of the page. */
+val LayoutPage.minColumns: Int
+    get() = maxOf(1, cells.maxOfOrNull { it.x + it.w } ?: 0)
 
 /** The smallest row count that still contains every cell of the page. */
 val LayoutPage.minRows: Int
     get() = maxOf(1, cells.maxOfOrNull { it.y + it.h } ?: 0)
 
-/** Resizes the grid, never cutting off a cell and never beyond [max]. */
-fun Layout.withColumns(columns: Int, max: Int): Layout = copy(columns = columns.coerceIn(minColumns, max))
+/** Resizes a page's grid, never cutting off a cell and never beyond [max]. */
+fun Layout.withColumns(pageId: String, columns: Int, max: Int): Layout =
+    copy(pages = pages.map { if (it.id == pageId) it.copy(columns = columns.coerceIn(it.minColumns, max)) else it })
 
 fun Layout.withRows(pageId: String, rows: Int, max: Int): Layout =
     copy(pages = pages.map { if (it.id == pageId) it.copy(rows = rows.coerceIn(it.minRows, max)) else it })
@@ -68,7 +69,7 @@ fun Layout.withComponent(pageId: String, component: LayoutComponent, w: Int, h: 
         page.cells.none { x < it.x + it.w && it.x < x + w && y < it.y + it.h && it.y < y + h }
     }
     val spot = (0..page.rows - h).firstNotNullOfOrNull { y ->
-        (0..columns - w).firstOrNull { x -> free(x, y) }?.let { x -> x to y }
+        (0..page.columns - w).firstOrNull { x -> free(x, y) }?.let { x -> x to y }
     } ?: return null
 
     val cell = LayoutCell(newCellId(component.type), spot.first, spot.second, w, h, component)

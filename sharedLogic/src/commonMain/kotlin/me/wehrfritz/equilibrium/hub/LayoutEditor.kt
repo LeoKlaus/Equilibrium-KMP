@@ -69,9 +69,9 @@ class LayoutEditor internal constructor(
         stopEditing()
     }
 
-    fun setColumns(columns: Int) {
+    fun setColumns(pageId: String, columns: Int) {
         val max = _catalog.value?.maxColumns ?: return
-        _draft.update { it?.withColumns(columns, max) }
+        _draft.update { it?.withColumns(pageId, columns, max) }
     }
 
     fun setRows(pageId: String, rows: Int) {
