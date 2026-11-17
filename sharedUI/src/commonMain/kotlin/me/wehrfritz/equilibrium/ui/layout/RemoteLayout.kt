@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -17,13 +16,12 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,8 +30,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -46,7 +45,6 @@ import me.wehrfritz.equilibrium.api.LayoutCell
 import me.wehrfritz.equilibrium.api.LayoutComponent
 import me.wehrfritz.equilibrium.api.LayoutPage
 import me.wehrfritz.equilibrium.api.LayoutResponse
-import me.wehrfritz.equilibrium.api.Slot
 
 private val GridGap = 8.dp
 private val GridPadding = 16.dp
@@ -76,24 +74,27 @@ fun RemoteLayout(
     if (loaded == null) {
         Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
     } else {
-        LayoutPages(loaded, commands, onCommand, modifier)
+        LayoutPages(loaded, SlotActions(commands, onCommand), modifier)
     }
 }
 
 @Composable
-private fun LayoutPages(layout: Layout, commands: Map<Int, Command>, onCommand: (Int) -> Unit, modifier: Modifier) {
+private fun LayoutPages(layout: Layout, actions: SlotActions, modifier: Modifier) {
     val pagerState = rememberPagerState { layout.pages.size }
 
-    Column(modifier.fillMaxSize()) {
-        HorizontalPager(pagerState, Modifier.weight(1f)) { index ->
-            PageGrid(layout.columns, layout.pages[index], commands, onCommand)
+    // A remote's left button stays on the left, whatever the language direction.
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Column(modifier.fillMaxSize()) {
+            HorizontalPager(pagerState, Modifier.weight(1f)) { index ->
+                PageGrid(layout.columns, layout.pages[index], actions)
+            }
+            if (layout.pages.size > 1) PageDots(pagerState)
         }
-        if (layout.pages.size > 1) PageDots(pagerState)
     }
 }
 
 @Composable
-private fun PageGrid(columns: Int, page: LayoutPage, commands: Map<Int, Command>, onCommand: (Int) -> Unit) {
+private fun PageGrid(columns: Int, page: LayoutPage, actions: SlotActions) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         fun Dp.span(count: Int) = this * count + GridGap * (count - 1)
 
@@ -110,7 +111,7 @@ private fun PageGrid(columns: Int, page: LayoutPage, commands: Map<Int, Command>
                         .offset((cellSize + GridGap) * cell.x, (cellSize + GridGap) * cell.y)
                         .size(cellSize.span(cell.w), cellSize.span(cell.h)),
                 ) {
-                    CellContent(cell, (cellSize.value * 0.22f).coerceIn(8f, 14f).sp, commands, onCommand)
+                    CellContent(cell, actions, (cellSize.value * 0.22f).coerceIn(8f, 14f).sp)
                 }
             }
         }
@@ -118,34 +119,17 @@ private fun PageGrid(columns: Int, page: LayoutPage, commands: Map<Int, Command>
 }
 
 @Composable
-private fun CellContent(cell: LayoutCell, textSize: TextUnit, commands: Map<Int, Command>, onCommand: (Int) -> Unit) {
+private fun CellContent(cell: LayoutCell, actions: SlotActions, textSize: TextUnit) {
+    val modifier = Modifier.fillMaxSize()
     when (val component = cell.component) {
-        is LayoutComponent.Button -> SlotButton(component.slot, textSize, commands, onCommand, Modifier.fillMaxSize())
-        else -> OutlinedCard(Modifier.fillMaxSize()) {
+        is LayoutComponent.Button -> SlotButton(component.slot, actions, textSize, modifier)
+        is LayoutComponent.Rocker -> RockerView(component, actions, textSize, modifier)
+        is LayoutComponent.Dpad -> DpadView(component, actions, textSize, modifier)
+        else -> OutlinedCard(modifier) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(component.type, style = MaterialTheme.typography.labelSmall)
             }
         }
-    }
-}
-
-@Composable
-private fun SlotButton(slot: Slot, textSize: TextUnit, commands: Map<Int, Command>, onCommand: (Int) -> Unit, modifier: Modifier) {
-    val command = slot.commandId?.let(commands::get)
-
-    FilledTonalButton(
-        onClick = { slot.commandId?.let(onCommand) },
-        enabled = command != null,
-        shape = RoundedCornerShape(14.dp),
-        contentPadding = PaddingValues(4.dp),
-        modifier = modifier,
-    ) {
-        Text(
-            slot.label ?: command?.name.orEmpty(),
-            style = MaterialTheme.typography.labelMedium.copy(fontSize = textSize),
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
     }
 }
 
