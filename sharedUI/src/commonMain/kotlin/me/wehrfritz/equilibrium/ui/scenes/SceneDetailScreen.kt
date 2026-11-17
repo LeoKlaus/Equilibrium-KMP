@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Bolt
-import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.CircularProgressIndicator
@@ -29,12 +29,17 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import me.wehrfritz.equilibrium.api.Macro
 import me.wehrfritz.equilibrium.api.Scene
 import me.wehrfritz.equilibrium.api.SceneStatus
 import me.wehrfritz.equilibrium.ui.LocalEquilibriumSession
+import me.wehrfritz.equilibrium.ui.layout.LayoutEditActions
+import me.wehrfritz.equilibrium.ui.layout.LayoutEditMenu
 import me.wehrfritz.equilibrium.ui.layout.RemoteLayout
 
 /** Ported from `Scenes/SceneDetailView.swift`: the scene's control layout, plus the start/stop and macros toolbar. */
@@ -94,54 +99,76 @@ fun SceneDetailScreen(
         status?.sceneStatus == SceneStatus.STARTING || status?.sceneStatus == SceneStatus.STOPPING
     val macros = scene.macros ?: emptyList()
 
+    val editor = remember(initial.id) { session.sceneLayoutEditor(requireNotNull(initial.id)) }
+    val saved by editor.saved.collectAsState()
+    val editing = editor.draft.collectAsState().value != null
+
+    NavigationBackHandler(
+        state = rememberNavigationEventState(currentInfo = NavigationEventInfo.None),
+        isBackEnabled = editing,
+        onBackCompleted = editor::cancel,
+    )
+
     Scaffold(
         contentWindowInsets = WindowInsets(0),
         topBar = {
             TopAppBar(
-                title = { Text(scene.name ?: "Scene") },
+                title = { Text(if (editing) "Edit layout" else scene.name ?: "Scene") },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    if (editing) {
+                        IconButton(onClick = editor::cancel) { Icon(Icons.Filled.Close, contentDescription = "Cancel") }
+                    } else {
+                        IconButton(onClick = onBack) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        }
                     }
                 },
                 actions = {
-                    IconButton(onClick = { onEdit(scene) }) {
-                        Icon(Icons.Filled.Edit, contentDescription = "Edit scene")
-                    }
-                    if (macros.isNotEmpty()) {
-                        IconButton(onClick = { macrosMenu = true }) {
-                            Icon(Icons.Filled.Bolt, contentDescription = "Macros")
-                        }
-                        DropdownMenu(expanded = macrosMenu, onDismissRequest = { macrosMenu = false }) {
-                            macros.forEach { macro ->
-                                DropdownMenuItem(
-                                    text = { Text(macro.name ?: "Unnamed Macro") },
-                                    onClick = { macrosMenu = false; send(macro) },
-                                )
+                    if (editing) {
+                        LayoutEditActions(
+                            isDefault = saved?.isDefault ?: true,
+                            onReset = { run({ editor.reset() }, "Couldn't reset layout") },
+                            onSave = { run({ editor.save() }, "Couldn't save layout") },
+                        )
+                    } else {
+                        LayoutEditMenu(
+                            detailsLabel = "Edit scene",
+                            onEditLayout = { run({ editor.startEditing() }, "Couldn't start editing") },
+                            onEditDetails = { onEdit(scene) },
+                        )
+                        if (macros.isNotEmpty()) {
+                            IconButton(onClick = { macrosMenu = true }) {
+                                Icon(Icons.Filled.Bolt, contentDescription = "Macros")
+                            }
+                            DropdownMenu(expanded = macrosMenu, onDismissRequest = { macrosMenu = false }) {
+                                macros.forEach { macro ->
+                                    DropdownMenuItem(
+                                        text = { Text(macro.name ?: "Unnamed Macro") },
+                                        onClick = { macrosMenu = false; send(macro) },
+                                    )
+                                }
                             }
                         }
-                    }
-                    when {
-                        transitioning -> CircularProgressIndicator(Modifier.padding(end = 12.dp).size(20.dp))
-                        isCurrent -> IconButton(onClick = ::stop) {
-                            Icon(Icons.Filled.Stop, contentDescription = "Stop", tint = MaterialTheme.colorScheme.error)
-                        }
-                        else -> IconButton(onClick = ::start) {
-                            Icon(Icons.Filled.PlayArrow, contentDescription = "Start")
+                        when {
+                            transitioning -> CircularProgressIndicator(Modifier.padding(end = 12.dp).size(20.dp))
+                            isCurrent -> IconButton(onClick = ::stop) {
+                                Icon(Icons.Filled.Stop, contentDescription = "Stop", tint = MaterialTheme.colorScheme.error)
+                            }
+                            else -> IconButton(onClick = ::start) {
+                                Icon(Icons.Filled.PlayArrow, contentDescription = "Start")
+                            }
                         }
                     }
                 },
             )
         },
     ) { insets ->
-        initial.id?.let { id ->
-            RemoteLayout(
-                load = { session.sceneLayout(id) },
-                commands = scene.devices.orEmpty().flatMap { it.commands.orEmpty() }.associateBy { it.id ?: -1 },
-                onCommand = ::sendCommand,
-                onError = onError,
-                modifier = Modifier.padding(insets),
-            )
-        }
+        RemoteLayout(
+            editor = editor,
+            commands = scene.devices.orEmpty().flatMap { it.commands.orEmpty() }.associateBy { it.id ?: -1 },
+            onCommand = ::sendCommand,
+            onError = onError,
+            modifier = Modifier.padding(insets),
+        )
     }
 }

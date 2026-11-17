@@ -2,6 +2,7 @@ package me.wehrfritz.equilibrium.ui.layout
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -23,13 +24,20 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -44,26 +52,27 @@ import me.wehrfritz.equilibrium.api.Layout
 import me.wehrfritz.equilibrium.api.LayoutCell
 import me.wehrfritz.equilibrium.api.LayoutComponent
 import me.wehrfritz.equilibrium.api.LayoutPage
-import me.wehrfritz.equilibrium.api.LayoutResponse
+import me.wehrfritz.equilibrium.hub.LayoutEditor
 
 private val GridGap = 8.dp
 private val GridPadding = 16.dp
 private val MaxCellSize = 80.dp
 
-/** Loads a layout with [load] and shows it as swipeable pages; [commands] resolves slots to names. */
+/** Shows the editor's layout as swipeable pages, or its draft with grid controls while editing. */
 @Composable
 fun RemoteLayout(
-    load: suspend () -> LayoutResponse,
+    editor: LayoutEditor,
     commands: Map<Int, Command>,
     onCommand: (Int) -> Unit,
     onError: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var layout by remember { mutableStateOf<Layout?>(null) }
+    val saved by editor.saved.collectAsState()
+    val draft by editor.draft.collectAsState()
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(editor) {
         try {
-            layout = load().layout
+            editor.load()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -71,31 +80,33 @@ fun RemoteLayout(
         }
     }
 
-    val loaded = layout
-    if (loaded == null) {
+    val layout = draft ?: saved?.layout
+    if (layout == null) {
         Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
     } else {
-        LayoutPages(loaded, SlotActions(commands, onCommand), modifier)
+        LayoutPages(layout, editor, draft != null, SlotActions(commands, onCommand), modifier)
     }
 }
 
 @Composable
-private fun LayoutPages(layout: Layout, actions: SlotActions, modifier: Modifier) {
-    val pagerState = rememberPagerState { layout.pages.size }
+private fun LayoutPages(layout: Layout, editor: LayoutEditor, editing: Boolean, actions: SlotActions, modifier: Modifier) {
+    val pageCount by rememberUpdatedState(layout.pages.size)
+    val pagerState = rememberPagerState { pageCount }
 
     // A remote's left button stays on the left, whatever the language direction.
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Column(modifier.fillMaxSize()) {
             HorizontalPager(pagerState, Modifier.weight(1f)) { index ->
-                PageGrid(layout.columns, layout.pages[index], actions)
+                PageGrid(layout.columns, layout.pages[index], editing, actions)
             }
+            if (editing) LayoutSizeControls(editor, layout, pagerState.currentPage)
             if (layout.pages.size > 1) PageDots(pagerState)
         }
     }
 }
 
 @Composable
-private fun PageGrid(columns: Int, page: LayoutPage, actions: SlotActions) {
+private fun PageGrid(columns: Int, page: LayoutPage, editing: Boolean, actions: SlotActions) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         fun Dp.span(count: Int) = this * count + GridGap * (count - 1)
 
@@ -105,8 +116,14 @@ private fun PageGrid(columns: Int, page: LayoutPage, actions: SlotActions) {
             (available.height - GridGap * (page.rows - 1)) / page.rows,
             MaxCellSize,
         ).coerceAtLeast(0.dp)
+        val slotColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
 
-        Box(Modifier.align(Alignment.Center).size(cellSize.span(columns), cellSize.span(page.rows))) {
+        Box(
+            Modifier
+                .align(Alignment.Center)
+                .size(cellSize.span(columns), cellSize.span(page.rows))
+                .drawBehind { if (editing) drawGridSlots(columns, page.rows, cellSize.toPx(), GridGap.toPx(), slotColor) },
+        ) {
             page.cells.forEach { cell ->
                 Box(
                     Modifier
@@ -114,8 +131,17 @@ private fun PageGrid(columns: Int, page: LayoutPage, actions: SlotActions) {
                         .size(cellSize.span(cell.w), cellSize.span(cell.h)),
                 ) {
                     CellContent(cell, actions, (cellSize.value * 0.22f).coerceIn(8f, 14f).sp)
+                    if (editing) Box(Modifier.matchParentSize().pointerInput(Unit) { detectTapGestures { } })
                 }
             }
+        }
+    }
+}
+
+private fun DrawScope.drawGridSlots(columns: Int, rows: Int, cell: Float, gap: Float, color: Color) {
+    repeat(columns) { x ->
+        repeat(rows) { y ->
+            drawRoundRect(color, Offset(x * (cell + gap), y * (cell + gap)), Size(cell, cell), CornerRadius(cell * 0.15f))
         }
     }
 }

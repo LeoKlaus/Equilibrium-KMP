@@ -249,6 +249,20 @@ class HubConnectionHandler internal constructor(
 
     @Throws(CancellationException::class, Exception::class)
     suspend fun getLayoutCatalog(): LayoutCatalog = requireApi().getAs(ApiEndpoint.LayoutComponents)
+
+    fun deviceLayoutEditor(id: Int) = LayoutEditor(
+        fetch = { getDeviceLayout(id) },
+        persist = { saveDeviceLayout(id, it) },
+        discard = { resetDeviceLayout(id) },
+        fetchCatalog = { getLayoutCatalog() },
+    )
+
+    fun sceneLayoutEditor(id: Int) = LayoutEditor(
+        fetch = { getSceneLayout(id) },
+        persist = { saveSceneLayout(id, it) },
+        discard = { resetSceneLayout(id) },
+        fetchCatalog = { getLayoutCatalog() },
+    )
     // endregion
 
     // region Bluetooth

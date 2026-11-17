@@ -65,7 +65,7 @@ internal class SlotActions(private val commands: Map<Int, Command>, private val 
 }
 
 @Composable
-internal fun SlotButton(slot: Slot, actions: SlotActions, textSize: TextUnit, modifier: Modifier = Modifier) {
+internal fun SlotButton(slot: Slot, actions: SlotActions, textSize: TextUnit, modifier: Modifier = Modifier, maxLines: Int = 2) {
     FilledTonalButton(
         onClick = { actions.press(slot) },
         enabled = actions.isEnabled(slot),
@@ -73,7 +73,7 @@ internal fun SlotButton(slot: Slot, actions: SlotActions, textSize: TextUnit, mo
         contentPadding = PaddingValues(4.dp),
         modifier = modifier,
     ) {
-        SlotLabel(actions.label(slot), textSize, maxLines = 2)
+        SlotLabel(actions.label(slot), textSize, maxLines)
     }
 }
 
@@ -159,7 +159,7 @@ private fun DpadArrow(slot: Slot?, icon: ImageVector, description: String, actio
 
 @Composable
 private fun DpadCorner(slot: Slot?, actions: SlotActions, textSize: TextUnit, size: Dp, modifier: Modifier) {
-    if (slot != null) SlotButton(slot, actions, textSize, modifier.size(size))
+    if (slot != null) SlotButton(slot, actions, textSize, modifier.size(size), maxLines = 1)
 }
 
 private val ComponentGap = 6.dp

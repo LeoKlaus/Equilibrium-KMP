@@ -41,6 +41,20 @@ data class LayoutCell(
     val component: LayoutComponent,
 )
 
+/** The smallest column count that still contains every cell. */
+val Layout.minColumns: Int
+    get() = maxOf(1, pages.maxOf { page -> page.cells.maxOfOrNull { it.x + it.w } ?: 0 })
+
+/** The smallest row count that still contains every cell of the page. */
+val LayoutPage.minRows: Int
+    get() = maxOf(1, cells.maxOfOrNull { it.y + it.h } ?: 0)
+
+/** Resizes the grid, never cutting off a cell and never beyond [max]. */
+fun Layout.withColumns(columns: Int, max: Int): Layout = copy(columns = columns.coerceIn(minColumns, max))
+
+fun Layout.withRows(pageId: String, rows: Int, max: Int): Layout =
+    copy(pages = pages.map { if (it.id == pageId) it.copy(rows = rows.coerceIn(it.minRows, max)) else it })
+
 /** What a button-like element triggers, with optional presentation overrides. */
 @Serializable
 data class Slot(
