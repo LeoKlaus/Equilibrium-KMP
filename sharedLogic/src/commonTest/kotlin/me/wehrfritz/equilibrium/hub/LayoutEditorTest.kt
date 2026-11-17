@@ -1,6 +1,7 @@
 package me.wehrfritz.equilibrium.hub
 
 import kotlinx.coroutines.test.runTest
+import me.wehrfritz.equilibrium.api.ComponentInfo
 import me.wehrfritz.equilibrium.api.Layout
 import me.wehrfritz.equilibrium.api.LayoutCatalog
 import me.wehrfritz.equilibrium.api.LayoutCell
@@ -18,7 +19,10 @@ class LayoutEditorTest {
     private val button = LayoutCell("b", x = 3, y = 2, w = 2, h = 1, component = LayoutComponent.Button(Slot(1)))
     private val initial = Layout(columns = 5, pages = listOf(LayoutPage("p1", rows = 4, cells = listOf(button)), LayoutPage("p2", rows = 2)))
     private val default = Layout(columns = 5, pages = listOf(LayoutPage("default", rows = 1)))
-    private val catalog = LayoutCatalog(maxColumns = 8, maxRows = 10, maxPages = 4, components = emptyList())
+    private val catalog = LayoutCatalog(
+        maxColumns = 8, maxRows = 10, maxPages = 4,
+        components = listOf(ComponentInfo("button", 1, 1), ComponentInfo("dpad", 3, 3, 6, 6)),
+    )
 
     private val saves = mutableListOf<Layout>()
     private var resets = 0
@@ -144,5 +148,52 @@ class LayoutEditorTest {
         editor.save()
 
         assertEquals(emptyList(), saves)
+    }
+
+    @Test
+    fun addingAComponentPlacesItAtMinimumSizeAndSelectsIt() = runTest {
+        val editor = editing()
+
+        assertEquals(true, editor.addComponent("p1", "dpad"))
+
+        val cell = editor.draft.value?.pages?.first()?.cells?.last()
+        assertEquals(listOf("dpad-1", 3, 3), listOf(cell?.id, cell?.w, cell?.h))
+        assertEquals("dpad-1", editor.selected.value)
+        assertEquals(initial, editor.saved.value?.layout)
+    }
+
+    @Test
+    fun componentsThatDontFitOrAreUnknownAreNotAdded() = runTest {
+        val editor = editing()
+
+        assertEquals(false, editor.addComponent("p2", "dpad"))
+        assertEquals(false, editor.addComponent("p1", "gauge"))
+
+        assertEquals(initial, editor.draft.value)
+        assertNull(editor.selected.value)
+    }
+
+    @Test
+    fun removingDeletesTheSelectedCellOnly() = runTest {
+        val editor = editing()
+
+        editor.removeSelected()
+        assertEquals(initial, editor.draft.value)
+
+        editor.select("b")
+        editor.removeSelected()
+
+        assertEquals(emptyList(), editor.draft.value?.pages?.first()?.cells)
+        assertNull(editor.selected.value)
+    }
+
+    @Test
+    fun leavingEditModeClearsTheSelection() = runTest {
+        val editor = editing()
+        editor.select("b")
+
+        editor.cancel()
+
+        assertNull(editor.selected.value)
     }
 }

@@ -8,6 +8,7 @@ import kotlinx.serialization.json.put
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class LayoutTest {
@@ -145,5 +146,66 @@ class LayoutTest {
         assertEquals(ComponentInfo("dpad", 3, 3, 6, 6), catalog.components[0])
         assertEquals(ComponentInfo("button", 1, 1), catalog.components[1])
         assertEquals(listOf(12, 30, 8), listOf(catalog.maxColumns, catalog.maxRows, catalog.maxPages))
+    }
+
+    private fun button(id: String, x: Int, y: Int, w: Int = 1, h: Int = 1) =
+        LayoutCell(id, x, y, w, h, LayoutComponent.Button())
+
+    private fun layoutOf(vararg cells: LayoutCell, columns: Int = 4, rows: Int = 3) =
+        Layout(columns = columns, pages = listOf(LayoutPage("p", rows, cells.toList())))
+
+    @Test
+    fun newCellIdsAreUniqueAcrossPages() {
+        val layout = Layout(columns = 2, pages = listOf(
+            LayoutPage("a", 1, listOf(button("button-1", 0, 0))),
+            LayoutPage("b", 1, listOf(button("button-2", 0, 0))),
+        ))
+
+        assertEquals("button-3", layout.newCellId("button"))
+        assertEquals("dpad-1", layout.newCellId("dpad"))
+    }
+
+    @Test
+    fun componentsGoToTheFirstFreeSpotRowByRow() {
+        val layout = layoutOf(button("a", 0, 0, w = 2), button("b", 2, 0))
+
+        val added = layout.withComponent("p", LayoutComponent.Button(), w = 1, h = 1)
+
+        val cell = added?.pages?.single()?.cells?.last()
+        assertEquals(listOf(3, 0), listOf(cell?.x, cell?.y))
+        assertEquals("button-1", cell?.id)
+    }
+
+    @Test
+    fun largerComponentsSkipSpotsThatAreTooSmall() {
+        val layout = layoutOf(button("a", 1, 0), columns = 3, rows = 3)
+
+        val cell = layout.withComponent("p", LayoutComponent.Dpad(), w = 2, h = 2)?.pages?.single()?.cells?.last()
+
+        assertEquals(listOf(0, 1), listOf(cell?.x, cell?.y))
+    }
+
+    @Test
+    fun componentsThatDontFitAreRejected() {
+        val full = layoutOf(button("a", 0, 0, w = 4, h = 3))
+
+        assertNull(full.withComponent("p", LayoutComponent.Button(), 1, 1))
+        assertNull(layoutOf().withComponent("p", LayoutComponent.Dpad(), w = 5, h = 1))
+        assertNull(layoutOf().withComponent("missing", LayoutComponent.Button(), 1, 1))
+    }
+
+    @Test
+    fun removingACellLeavesTheOthers() {
+        val layout = layoutOf(button("a", 0, 0), button("b", 1, 0))
+
+        assertEquals(listOf("b"), layout.withoutCell("a").pages.single().cells.map { it.id })
+    }
+
+    @Test
+    fun defaultComponentsExistForEveryKnownTypeOnly() {
+        listOf("button", "dpad", "rocker", "transport", "numpad", "colors").forEach {
+            assertEquals(it, LayoutComponent.default(it)?.type)
+        }
+        assertNull(LayoutComponent.default("gauge"))
     }
 }

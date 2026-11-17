@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.RestartAlt
@@ -30,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import me.wehrfritz.equilibrium.api.Layout
+import me.wehrfritz.equilibrium.api.LayoutComponent
 import me.wehrfritz.equilibrium.api.minColumns
 import me.wehrfritz.equilibrium.api.minRows
 import me.wehrfritz.equilibrium.hub.LayoutEditor
@@ -71,18 +73,56 @@ fun RowScope.LayoutEditActions(isDefault: Boolean, onReset: () -> Unit, onSave: 
     }
 }
 
-/** Grid width for the whole layout and height for the page being looked at. */
+/** Edit-mode controls: grid size (columns for the layout, rows for the visible page) and adding or removing components. */
 @Composable
-internal fun LayoutSizeControls(editor: LayoutEditor, layout: Layout, pageIndex: Int, modifier: Modifier = Modifier) {
+internal fun LayoutEditPanel(editor: LayoutEditor, layout: Layout, pageIndex: Int, selected: String?, onMessage: (String) -> Unit) {
     val catalog by editor.catalog.collectAsState()
     val page = layout.pages.getOrNull(pageIndex) ?: return
+    var picking by remember { mutableStateOf(false) }
 
-    Row(modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-        Stepper("Columns", layout.columns, layout.minColumns, catalog?.maxColumns ?: layout.columns, editor::setColumns)
-        Stepper(
-            if (layout.pages.size > 1) "Rows (page ${pageIndex + 1})" else "Rows",
-            page.rows, page.minRows, catalog?.maxRows ?: page.rows,
-        ) { editor.setRows(page.id, it) }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+            Stepper("Columns", layout.columns, layout.minColumns, catalog?.maxColumns ?: layout.columns, editor::setColumns)
+            Stepper(
+                if (layout.pages.size > 1) "Rows (page ${pageIndex + 1})" else "Rows",
+                page.rows, page.minRows, catalog?.maxRows ?: page.rows,
+            ) { editor.setRows(page.id, it) }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+            TextButton(onClick = { picking = true }) {
+                Icon(Icons.Filled.Add, null, Modifier.padding(end = 4.dp))
+                Text("Add")
+            }
+            TextButton(onClick = editor::removeSelected, enabled = selected != null) {
+                Icon(Icons.Filled.Delete, null, Modifier.padding(end = 4.dp))
+                Text("Remove")
+            }
+        }
+    }
+
+    if (picking) {
+        val types = catalog?.components.orEmpty().mapNotNull { LayoutComponent.default(it.type) }
+        AlertDialog(
+            onDismissRequest = { picking = false },
+            title = { Text("Add component") },
+            text = {
+                Column {
+                    types.forEach { component ->
+                        TextButton(
+                            onClick = {
+                                picking = false
+                                if (!editor.addComponent(page.id, component.type)) {
+                                    onMessage("No room for a ${component.displayName} on this page. Add rows or remove something first.")
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text(component.displayName, Modifier.fillMaxWidth()) }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { picking = false }) { Text("Cancel") } },
+        )
     }
 }
 

@@ -55,6 +55,29 @@ fun Layout.withColumns(columns: Int, max: Int): Layout = copy(columns = columns.
 fun Layout.withRows(pageId: String, rows: Int, max: Int): Layout =
     copy(pages = pages.map { if (it.id == pageId) it.copy(rows = rows.coerceIn(it.minRows, max)) else it })
 
+/** An id for a new cell of [type] that no cell in the layout uses yet. */
+fun Layout.newCellId(type: String): String {
+    val used = pages.flatMap { page -> page.cells.map { it.id } }.toSet()
+    return generateSequence(1) { it + 1 }.map { "$type-$it" }.first { it !in used }
+}
+
+/** Adds [component] sized [w] x [h] at the first free spot on the page (rows first), or null if it doesn't fit. */
+fun Layout.withComponent(pageId: String, component: LayoutComponent, w: Int, h: Int): Layout? {
+    val page = pages.firstOrNull { it.id == pageId } ?: return null
+    val free = { x: Int, y: Int ->
+        page.cells.none { x < it.x + it.w && it.x < x + w && y < it.y + it.h && it.y < y + h }
+    }
+    val spot = (0..page.rows - h).firstNotNullOfOrNull { y ->
+        (0..columns - w).firstOrNull { x -> free(x, y) }?.let { x -> x to y }
+    } ?: return null
+
+    val cell = LayoutCell(newCellId(component.type), spot.first, spot.second, w, h, component)
+    return copy(pages = pages.map { if (it.id == pageId) it.copy(cells = it.cells + cell) else it })
+}
+
+fun Layout.withoutCell(cellId: String): Layout =
+    copy(pages = pages.map { page -> page.copy(cells = page.cells.filterNot { it.id == cellId }) })
+
 /** What a button-like element triggers, with optional presentation overrides. */
 @Serializable
 data class Slot(
@@ -69,9 +92,24 @@ data class Slot(
  */
 sealed class LayoutComponent {
     abstract val type: String
+    abstract val displayName: String
+
+    companion object {
+        /** An empty component of the given catalog type, or null for types this app doesn't know. */
+        fun default(type: String): LayoutComponent? = when (type) {
+            "button" -> Button()
+            "dpad" -> Dpad()
+            "rocker" -> Rocker()
+            "transport" -> Transport()
+            "numpad" -> Numpad()
+            "colors" -> Colors()
+            else -> null
+        }
+    }
 
     data class Button(val slot: Slot = Slot()) : LayoutComponent() {
         override val type get() = "button"
+        override val displayName get() = "Button"
     }
 
     @Serializable
@@ -87,6 +125,7 @@ sealed class LayoutComponent {
         @SerialName("bottom_right") val bottomRight: Slot? = null,
     ) : LayoutComponent() {
         override val type get() = "dpad"
+        override val displayName get() = "D-pad"
     }
 
     @Serializable
@@ -96,16 +135,19 @@ sealed class LayoutComponent {
         val center: Slot? = null,
     ) : LayoutComponent() {
         override val type get() = "rocker"
+        override val displayName get() = "Rocker"
     }
 
     @Serializable
     data class Transport(val buttons: List<Slot> = emptyList()) : LayoutComponent() {
         override val type get() = "transport"
+        override val displayName get() = "Transport"
     }
 
     @Serializable
     data class Numpad(val digits: Map<Int, Slot> = emptyMap()) : LayoutComponent() {
         override val type get() = "numpad"
+        override val displayName get() = "Number pad"
     }
 
     @Serializable
@@ -116,9 +158,12 @@ sealed class LayoutComponent {
         val blue: Slot? = null,
     ) : LayoutComponent() {
         override val type get() = "colors"
+        override val displayName get() = "Colors"
     }
 
-    data class Unknown(override val type: String, val config: JsonObject = JsonObject(emptyMap())) : LayoutComponent()
+    data class Unknown(override val type: String, val config: JsonObject = JsonObject(emptyMap())) : LayoutComponent() {
+        override val displayName get() = type
+    }
 }
 
 @Serializable

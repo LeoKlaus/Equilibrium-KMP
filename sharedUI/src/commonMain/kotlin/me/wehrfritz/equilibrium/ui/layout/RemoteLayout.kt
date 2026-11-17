@@ -1,6 +1,7 @@
 package me.wehrfritz.equilibrium.ui.layout
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -17,6 +18,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
@@ -69,6 +71,7 @@ fun RemoteLayout(
 ) {
     val saved by editor.saved.collectAsState()
     val draft by editor.draft.collectAsState()
+    val selected by editor.selected.collectAsState()
 
     LaunchedEffect(editor) {
         try {
@@ -84,12 +87,20 @@ fun RemoteLayout(
     if (layout == null) {
         Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
     } else {
-        LayoutPages(layout, editor, draft != null, SlotActions(commands, onCommand), modifier)
+        LayoutPages(layout, editor, draft != null, selected, SlotActions(commands, onCommand), onError, modifier)
     }
 }
 
 @Composable
-private fun LayoutPages(layout: Layout, editor: LayoutEditor, editing: Boolean, actions: SlotActions, modifier: Modifier) {
+private fun LayoutPages(
+    layout: Layout,
+    editor: LayoutEditor,
+    editing: Boolean,
+    selected: String?,
+    actions: SlotActions,
+    onMessage: (String) -> Unit,
+    modifier: Modifier,
+) {
     val pageCount by rememberUpdatedState(layout.pages.size)
     val pagerState = rememberPagerState { pageCount }
 
@@ -97,16 +108,23 @@ private fun LayoutPages(layout: Layout, editor: LayoutEditor, editing: Boolean, 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Column(modifier.fillMaxSize()) {
             HorizontalPager(pagerState, Modifier.weight(1f)) { index ->
-                PageGrid(layout.columns, layout.pages[index], editing, actions)
+                PageGrid(layout.columns, layout.pages[index], editing, selected, editor::select, actions)
             }
-            if (editing) LayoutSizeControls(editor, layout, pagerState.currentPage)
+            if (editing) LayoutEditPanel(editor, layout, pagerState.currentPage, selected, onMessage)
             if (layout.pages.size > 1) PageDots(pagerState)
         }
     }
 }
 
 @Composable
-private fun PageGrid(columns: Int, page: LayoutPage, editing: Boolean, actions: SlotActions) {
+private fun PageGrid(
+    columns: Int,
+    page: LayoutPage,
+    editing: Boolean,
+    selected: String?,
+    onSelect: (String?) -> Unit,
+    actions: SlotActions,
+) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         fun Dp.span(count: Int) = this * count + GridGap * (count - 1)
 
@@ -122,7 +140,8 @@ private fun PageGrid(columns: Int, page: LayoutPage, editing: Boolean, actions: 
             Modifier
                 .align(Alignment.Center)
                 .size(cellSize.span(columns), cellSize.span(page.rows))
-                .drawBehind { if (editing) drawGridSlots(columns, page.rows, cellSize.toPx(), GridGap.toPx(), slotColor) },
+                .drawBehind { if (editing) drawGridSlots(columns, page.rows, cellSize.toPx(), GridGap.toPx(), slotColor) }
+                .pointerInput(editing) { if (editing) detectTapGestures { onSelect(null) } },
         ) {
             page.cells.forEach { cell ->
                 Box(
@@ -131,11 +150,17 @@ private fun PageGrid(columns: Int, page: LayoutPage, editing: Boolean, actions: 
                         .size(cellSize.span(cell.w), cellSize.span(cell.h)),
                 ) {
                     CellContent(cell, actions, (cellSize.value * 0.22f).coerceIn(8f, 14f).sp)
-                    if (editing) Box(Modifier.matchParentSize().pointerInput(Unit) { detectTapGestures { } })
+                    if (editing) CellEditOverlay(selected = cell.id == selected, onTap = { onSelect(cell.id) })
                 }
             }
         }
     }
+}
+
+@Composable
+private fun CellEditOverlay(selected: Boolean, onTap: () -> Unit) {
+    val outline = if (selected) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(14.dp)) else Modifier
+    Box(Modifier.fillMaxSize().then(outline).pointerInput(Unit) { detectTapGestures { onTap() } })
 }
 
 private fun DrawScope.drawGridSlots(columns: Int, rows: Int, cell: Float, gap: Float, color: Color) {
