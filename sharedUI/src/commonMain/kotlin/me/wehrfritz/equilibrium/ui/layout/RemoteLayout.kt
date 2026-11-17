@@ -48,6 +48,7 @@ import me.wehrfritz.equilibrium.api.LayoutResponse
 
 private val GridGap = 8.dp
 private val GridPadding = 16.dp
+private val MaxCellSize = 80.dp
 
 /** Loads a layout with [load] and shows it as swipeable pages; [commands] resolves slots to names. */
 @Composable
@@ -102,9 +103,10 @@ private fun PageGrid(columns: Int, page: LayoutPage, actions: SlotActions) {
         val cellSize = minOf(
             (available.width - GridGap * (columns - 1)) / columns,
             (available.height - GridGap * (page.rows - 1)) / page.rows,
+            MaxCellSize,
         ).coerceAtLeast(0.dp)
 
-        Box(Modifier.align(Alignment.TopCenter).padding(top = GridPadding).size(cellSize.span(columns), cellSize.span(page.rows))) {
+        Box(Modifier.align(Alignment.Center).size(cellSize.span(columns), cellSize.span(page.rows))) {
             page.cells.forEach { cell ->
                 Box(
                     Modifier
