@@ -206,4 +206,32 @@ class LayoutTest {
         }
         assertNull(LayoutComponent.default("gauge"))
     }
+
+    @Test
+    fun cellsAreAcceptedOnlyInsideThePageWithoutOverlapAndWithinTheSizeLimits() {
+        val page = layoutOf(button("a", 0, 0), button("b", 2, 1, w = 2), columns = 4, rows = 3).pages.single()
+        val limits = ComponentInfo("button", minW = 1, minH = 1, maxW = 2, maxH = 2)
+
+        assertEquals(true, page.accepts(button("c", 1, 0), limits))
+        assertEquals(true, page.accepts(button("a", 0, 0, w = 2), limits)) // may overlap itself
+        assertEquals(false, page.accepts(button("c", 0, 0), limits)) // overlaps a
+        assertEquals(false, page.accepts(button("c", 3, 1), limits)) // overlaps b
+        assertEquals(false, page.accepts(button("c", 3, 0, w = 2), limits)) // sticks out to the right
+        assertEquals(false, page.accepts(button("c", 0, 2, h = 2), limits)) // sticks out at the bottom
+        assertEquals(false, page.accepts(button("c", -1, 0), limits))
+        assertEquals(false, page.accepts(button("c", 1, 0, w = 3), limits)) // wider than allowed
+        assertEquals(true, page.accepts(button("c", 1, 0, w = 3), null))
+        assertEquals(false, page.accepts(button("c", 1, 0, w = 0), null))
+    }
+
+    @Test
+    fun changingACellKeepsTheRestAndRejectsInvalidResults() {
+        val layout = layoutOf(button("a", 0, 0), button("b", 1, 0))
+
+        val moved = layout.withCellChanged("a", null) { it.copy(y = 1) }
+
+        assertEquals(listOf(1, 0), moved?.pages?.single()?.cells?.map { it.y })
+        assertNull(layout.withCellChanged("a", null) { it.copy(x = 1) })
+        assertNull(layout.withCellChanged("missing", null) { it })
+    }
 }

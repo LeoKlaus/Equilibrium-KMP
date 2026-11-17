@@ -6,11 +6,16 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material3.AlertDialog
@@ -29,6 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import me.wehrfritz.equilibrium.api.Layout
 import me.wehrfritz.equilibrium.api.LayoutComponent
@@ -73,18 +79,32 @@ fun RowScope.LayoutEditActions(isDefault: Boolean, onReset: () -> Unit, onSave: 
     }
 }
 
-/** Edit-mode controls: grid size of the visible page, and adding or removing components. */
+/** Edit-mode controls: grid size of the visible page, position and size of the selected component, and adding or removing components. */
 @Composable
 internal fun LayoutEditPanel(editor: LayoutEditor, layout: Layout, pageIndex: Int, selected: String?, onMessage: (String) -> Unit) {
     val catalog by editor.catalog.collectAsState()
     val page = layout.pages.getOrNull(pageIndex) ?: return
+    val cell = selected?.let { id -> layout.pages.firstNotNullOfOrNull { p -> p.cells.firstOrNull { it.id == id } } }
     var picking by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
             val suffix = if (layout.pages.size > 1) " (page ${pageIndex + 1})" else ""
-            Stepper("Columns$suffix", page.columns, page.minColumns, catalog?.maxColumns ?: page.columns) { editor.setColumns(page.id, it) }
-            Stepper("Rows$suffix", page.rows, page.minRows, catalog?.maxRows ?: page.rows) { editor.setRows(page.id, it) }
+            val maxColumns = catalog?.maxColumns ?: page.columns
+            val maxRows = catalog?.maxRows ?: page.rows
+            Stepper("Columns$suffix", page.columns, page.columns > page.minColumns, page.columns < maxColumns) {
+                editor.setColumns(page.id, page.columns + it)
+            }
+            Stepper("Rows$suffix", page.rows, page.rows > page.minRows, page.rows < maxRows) {
+                editor.setRows(page.id, page.rows + it)
+            }
+        }
+        if (cell != null) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                MoveControls(editor)
+                Stepper("Width", cell.w, editor.canResizeSelected(-1, 0), editor.canResizeSelected(1, 0)) { editor.resizeSelected(it, 0) }
+                Stepper("Height", cell.h, editor.canResizeSelected(0, -1), editor.canResizeSelected(0, 1)) { editor.resizeSelected(0, it) }
+            }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
             TextButton(onClick = { picking = true }) {
@@ -125,13 +145,31 @@ internal fun LayoutEditPanel(editor: LayoutEditor, layout: Layout, pageIndex: In
 }
 
 @Composable
-private fun Stepper(label: String, value: Int, min: Int, max: Int, onChange: (Int) -> Unit) {
+private fun MoveControls(editor: LayoutEditor) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text("Move", style = MaterialTheme.typography.labelSmall)
+        Row {
+            StepButton(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Move left", editor.canMoveSelected(-1, 0)) { editor.moveSelected(-1, 0) }
+            StepButton(Icons.Filled.KeyboardArrowUp, "Move up", editor.canMoveSelected(0, -1)) { editor.moveSelected(0, -1) }
+            StepButton(Icons.Filled.KeyboardArrowDown, "Move down", editor.canMoveSelected(0, 1)) { editor.moveSelected(0, 1) }
+            StepButton(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Move right", editor.canMoveSelected(1, 0)) { editor.moveSelected(1, 0) }
+        }
+    }
+}
+
+@Composable
+private fun Stepper(label: String, value: Int, canDecrease: Boolean, canIncrease: Boolean, onChange: (Int) -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(label, style = MaterialTheme.typography.labelSmall)
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { onChange(value - 1) }, enabled = value > min) { Icon(Icons.Filled.Remove, "Fewer") }
+            StepButton(Icons.Filled.Remove, "Fewer", canDecrease) { onChange(-1) }
             Text(value.toString(), style = MaterialTheme.typography.titleMedium)
-            IconButton(onClick = { onChange(value + 1) }, enabled = value < max) { Icon(Icons.Filled.Add, "More") }
+            StepButton(Icons.Filled.Add, "More", canIncrease) { onChange(1) }
         }
     }
+}
+
+@Composable
+private fun StepButton(icon: ImageVector, description: String, enabled: Boolean, onClick: () -> Unit) {
+    IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(36.dp)) { Icon(icon, description) }
 }

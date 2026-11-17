@@ -62,18 +62,37 @@ fun Layout.newCellId(type: String): String {
     return generateSequence(1) { it + 1 }.map { "$type-$it" }.first { it !in used }
 }
 
+/** Whether [cell] lies inside the page, overlaps no other cell and respects the component's size [limits]. */
+fun LayoutPage.accepts(cell: LayoutCell, limits: ComponentInfo?): Boolean {
+    val sizeOk = limits == null || (
+        cell.w >= limits.minW && cell.h >= limits.minH &&
+            (limits.maxW == null || cell.w <= limits.maxW) && (limits.maxH == null || cell.h <= limits.maxH)
+        )
+    return sizeOk && cell.x >= 0 && cell.y >= 0 && cell.w >= 1 && cell.h >= 1 &&
+        cell.x + cell.w <= columns && cell.y + cell.h <= rows &&
+        cells.none { it.id != cell.id && cell.x < it.x + it.w && it.x < cell.x + cell.w && cell.y < it.y + it.h && it.y < cell.y + cell.h }
+}
+
 /** Adds [component] sized [w] x [h] at the first free spot on the page (rows first), or null if it doesn't fit. */
 fun Layout.withComponent(pageId: String, component: LayoutComponent, w: Int, h: Int): Layout? {
     val page = pages.firstOrNull { it.id == pageId } ?: return null
-    val free = { x: Int, y: Int ->
-        page.cells.none { x < it.x + it.w && it.x < x + w && y < it.y + it.h && it.y < y + h }
-    }
-    val spot = (0..page.rows - h).firstNotNullOfOrNull { y ->
-        (0..page.columns - w).firstOrNull { x -> free(x, y) }?.let { x -> x to y }
+    val id = newCellId(component.type)
+    val cell = (0..page.rows - h).firstNotNullOfOrNull { y ->
+        (0..page.columns - w).firstNotNullOfOrNull { x ->
+            LayoutCell(id, x, y, w, h, component).takeIf { page.accepts(it, null) }
+        }
     } ?: return null
 
-    val cell = LayoutCell(newCellId(component.type), spot.first, spot.second, w, h, component)
     return copy(pages = pages.map { if (it.id == pageId) it.copy(cells = it.cells + cell) else it })
+}
+
+/** Applies [change] to the cell, or returns null if the changed cell wouldn't be valid. */
+fun Layout.withCellChanged(cellId: String, limits: ComponentInfo?, change: (LayoutCell) -> LayoutCell): Layout? {
+    val page = pages.firstOrNull { page -> page.cells.any { it.id == cellId } } ?: return null
+    val changed = change(page.cells.first { it.id == cellId })
+    if (!page.accepts(changed, limits)) return null
+
+    return copy(pages = pages.map { p -> if (p === page) p.copy(cells = p.cells.map { if (it.id == cellId) changed else it }) else p })
 }
 
 fun Layout.withoutCell(cellId: String): Layout =

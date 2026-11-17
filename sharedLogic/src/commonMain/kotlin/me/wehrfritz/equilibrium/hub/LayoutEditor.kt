@@ -7,9 +7,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import me.wehrfritz.equilibrium.api.Layout
 import me.wehrfritz.equilibrium.api.LayoutCatalog
+import me.wehrfritz.equilibrium.api.LayoutCell
 import me.wehrfritz.equilibrium.api.LayoutComponent
 import me.wehrfritz.equilibrium.api.LayoutResponse
 import me.wehrfritz.equilibrium.api.newCellId
+import me.wehrfritz.equilibrium.api.withCellChanged
 import me.wehrfritz.equilibrium.api.withColumns
 import me.wehrfritz.equilibrium.api.withComponent
 import me.wehrfritz.equilibrium.api.withRows
@@ -92,6 +94,30 @@ class LayoutEditor internal constructor(
         _draft.value = added
         _selected.value = layout.newCellId(type)
         return true
+    }
+
+    fun canMoveSelected(dx: Int, dy: Int): Boolean = moved(dx, dy) != null
+
+    fun moveSelected(dx: Int, dy: Int) {
+        moved(dx, dy)?.let { _draft.value = it }
+    }
+
+    /** Whether the selected component can grow (or, with negative values, shrink) while staying valid. */
+    fun canResizeSelected(dw: Int, dh: Int): Boolean = resized(dw, dh) != null
+
+    fun resizeSelected(dw: Int, dh: Int) {
+        resized(dw, dh)?.let { _draft.value = it }
+    }
+
+    private fun moved(dx: Int, dy: Int) = changeSelected { it.copy(x = it.x + dx, y = it.y + dy) }
+
+    private fun resized(dw: Int, dh: Int) = changeSelected { it.copy(w = it.w + dw, h = it.h + dh) }
+
+    private fun changeSelected(change: (LayoutCell) -> LayoutCell): Layout? {
+        val layout = _draft.value ?: return null
+        val id = _selected.value ?: return null
+        val type = layout.pages.flatMap { it.cells }.firstOrNull { it.id == id }?.component?.type ?: return null
+        return layout.withCellChanged(id, _catalog.value?.components?.firstOrNull { it.type == type }, change)
     }
 
     fun removeSelected() {

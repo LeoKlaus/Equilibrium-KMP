@@ -200,4 +200,48 @@ class LayoutEditorTest {
 
         assertNull(editor.selected.value)
     }
+
+    @Test
+    fun theSelectedComponentCanBeMovedWhereItFits() = runTest {
+        val editor = editing()
+        editor.select("b") // x=3, y=2, 2x1 on a 5x4 page
+
+        assertEquals(true, editor.canMoveSelected(-1, 0))
+        assertEquals(false, editor.canMoveSelected(1, 0)) // would stick out to the right
+        assertEquals(false, editor.canMoveSelected(0, 2)) // would leave the page
+
+        editor.moveSelected(-3, -2)
+        editor.moveSelected(-1, 0) // ignored
+
+        assertEquals(listOf(0, 0), editor.draft.value?.pages?.first()?.cells?.single()?.let { listOf(it.x, it.y) })
+    }
+
+    @Test
+    fun theSelectedComponentCanBeResizedWithinItsLimitsAndTheGrid() = runTest {
+        val editor = editing()
+        editor.addComponent("p1", "dpad") // lands at 0,0 with its minimum size of 3x3
+
+        assertEquals(false, editor.canResizeSelected(-1, 0)) // below the minimum
+        assertEquals(false, editor.canResizeSelected(1, 0)) // would overlap the button at x=3, y=2
+        assertEquals(true, editor.canResizeSelected(0, 1))
+
+        editor.resizeSelected(0, 1)
+
+        assertEquals(listOf(3, 4), editor.draft.value?.pages?.first()?.cells?.last()?.let { listOf(it.w, it.h) })
+
+        editor.select("b") // x=3, w=2 already touches the right edge of the 5-column page
+        assertEquals(false, editor.canResizeSelected(1, 0))
+        assertEquals(true, editor.canResizeSelected(-1, 0))
+    }
+
+    @Test
+    fun movingOrResizingWithoutASelectionDoesNothing() = runTest {
+        val editor = editing()
+
+        editor.moveSelected(-1, 0)
+        editor.resizeSelected(1, 0)
+
+        assertEquals(initial, editor.draft.value)
+        assertEquals(false, editor.canMoveSelected(0, 0))
+    }
 }
