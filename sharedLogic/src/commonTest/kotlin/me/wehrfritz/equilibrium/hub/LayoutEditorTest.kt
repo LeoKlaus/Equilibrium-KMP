@@ -12,6 +12,7 @@ import me.wehrfritz.equilibrium.api.Slot
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
 class LayoutEditorTest {
@@ -206,9 +207,9 @@ class LayoutEditorTest {
         val editor = editing()
         editor.select("b") // x=3, y=2, 2x1 on a 5x4 page
 
-        assertEquals(true, editor.canMoveSelected(-1, 0))
-        assertEquals(false, editor.canMoveSelected(1, 0)) // would stick out to the right
-        assertEquals(false, editor.canMoveSelected(0, 2)) // would leave the page
+        assertNotNull(editor.movedSelected(-1, 0))
+        assertNull(editor.movedSelected(1, 0)) // would stick out to the right
+        assertNull(editor.movedSelected(0, 2)) // would leave the page
 
         editor.moveSelected(-3, -2)
         editor.moveSelected(-1, 0) // ignored
@@ -242,6 +243,6 @@ class LayoutEditorTest {
         editor.resizeSelected(1, 0)
 
         assertEquals(initial, editor.draft.value)
-        assertEquals(false, editor.canMoveSelected(0, 0))
+        assertNull(editor.movedSelected(0, 0))
     }
 }

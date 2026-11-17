@@ -1,5 +1,6 @@
 package me.wehrfritz.equilibrium.api
 
+import kotlin.math.abs
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
@@ -70,8 +71,11 @@ fun LayoutPage.accepts(cell: LayoutCell, limits: ComponentInfo?): Boolean {
         )
     return sizeOk && cell.x >= 0 && cell.y >= 0 && cell.w >= 1 && cell.h >= 1 &&
         cell.x + cell.w <= columns && cell.y + cell.h <= rows &&
-        cells.none { it.id != cell.id && cell.x < it.x + it.w && it.x < cell.x + cell.w && cell.y < it.y + it.h && it.y < cell.y + cell.h }
+        cells.none { it.id != cell.id && cell.overlaps(it) }
 }
+
+private fun LayoutCell.overlaps(other: LayoutCell) =
+    x < other.x + other.w && other.x < x + w && y < other.y + other.h && other.y < y + h
 
 /** Adds [component] sized [w] x [h] at the first free spot on the page (rows first), or null if it doesn't fit. */
 fun Layout.withComponent(pageId: String, component: LayoutComponent, w: Int, h: Int): Layout? {
@@ -93,6 +97,32 @@ fun Layout.withCellChanged(cellId: String, limits: ComponentInfo?, change: (Layo
     if (!page.accepts(changed, limits)) return null
 
     return copy(pages = pages.map { p -> if (p === page) p.copy(cells = p.cells.map { if (it.id == cellId) changed else it }) else p })
+}
+
+/**
+ * Moves the cell by [dx], [dy]. Cells it lands on are moved to the free spot nearest to where it
+ * came from (for same-sized cells, exactly there). Null if the cell would leave the page or one
+ * of the displaced cells has nowhere to go.
+ */
+fun Layout.withCellMoved(cellId: String, dx: Int, dy: Int): Layout? {
+    val page = pages.firstOrNull { page -> page.cells.any { it.id == cellId } } ?: return null
+    val origin = page.cells.first { it.id == cellId }
+    val moved = origin.copy(x = origin.x + dx, y = origin.y + dy)
+    if (moved.x < 0 || moved.y < 0 || moved.x + moved.w > page.columns || moved.y + moved.h > page.rows) return null
+
+    val displaced = page.cells.filter { it.id != cellId && moved.overlaps(it) }.sortedWith(compareBy({ it.y }, { it.x }))
+    var placed = page.cells.filter { it.id != cellId && it !in displaced } + moved
+    val relocated = displaced.associate { cell ->
+        val spot = (0..page.rows - cell.h).flatMap { y -> (0..page.columns - cell.w).map { x -> cell.copy(x = x, y = y) } }
+            .filter { spot -> placed.none { it.overlaps(spot) } }
+            .minWithOrNull(compareBy({ abs(it.x - origin.x) + abs(it.y - origin.y) }, { abs(it.x - cell.x) + abs(it.y - cell.y) }))
+            ?: return null
+        placed += spot
+        cell.id to spot
+    }
+    val cells = page.cells.map { if (it.id == cellId) moved else relocated[it.id] ?: it }
+
+    return copy(pages = pages.map { if (it === page) it.copy(cells = cells) else it })
 }
 
 fun Layout.withoutCell(cellId: String): Layout =

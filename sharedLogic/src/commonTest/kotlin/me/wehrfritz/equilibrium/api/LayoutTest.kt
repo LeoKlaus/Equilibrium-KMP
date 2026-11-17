@@ -234,4 +234,33 @@ class LayoutTest {
         assertNull(layout.withCellChanged("a", null) { it.copy(x = 1) })
         assertNull(layout.withCellChanged("missing", null) { it })
     }
+
+    @Test
+    fun movingACellOntoOthersSendsThemToWhereItCameFrom() {
+        val layout = layoutOf(button("a", 0, 0), button("b", 1, 0), button("c", 2, 0), columns = 3, rows = 1)
+
+        val moved = layout.withCellMoved("a", 1, 0)!!.pages.single().cells.associate { it.id to it.x }
+
+        assertEquals(mapOf("a" to 1, "b" to 0, "c" to 2), moved)
+    }
+
+    @Test
+    fun displacedCellsOfOtherSizesTakeTheNearestFreeSpot() {
+        val layout = layoutOf(button("small", 3, 0), button("big", 0, 0, w = 3, h = 3), columns = 4, rows = 3)
+
+        val bigMoved = layout.withCellMoved("big", 1, 0)!!.pages.single().cells.associate { it.id to (it.x to it.y) }
+        val smallMoved = layout.withCellMoved("small", -3, 0)!!.pages.single().cells.associate { it.id to (it.x to it.y) }
+
+        assertEquals(mapOf("small" to (0 to 0), "big" to (1 to 0)), bigMoved)
+        assertEquals(mapOf("small" to (0 to 0), "big" to (1 to 0)), smallMoved)
+    }
+
+    @Test
+    fun movingACellFailsWhenItLeavesThePageOrADisplacedOneHasNowhereToGo() {
+        val layout = layoutOf(button("a", 0, 0), button("big", 1, 0, w = 2, h = 2), columns = 3, rows = 2)
+
+        assertNull(layout.withCellMoved("a", 1, 0)) // big has no free 2x2 spot left
+        assertNull(layout.withCellMoved("a", -1, 0))
+        assertNull(layout.withCellMoved("missing", 0, 0))
+    }
 }

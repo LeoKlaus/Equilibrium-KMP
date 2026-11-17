@@ -12,6 +12,7 @@ import me.wehrfritz.equilibrium.api.LayoutComponent
 import me.wehrfritz.equilibrium.api.LayoutResponse
 import me.wehrfritz.equilibrium.api.newCellId
 import me.wehrfritz.equilibrium.api.withCellChanged
+import me.wehrfritz.equilibrium.api.withCellMoved
 import me.wehrfritz.equilibrium.api.withColumns
 import me.wehrfritz.equilibrium.api.withComponent
 import me.wehrfritz.equilibrium.api.withRows
@@ -96,10 +97,14 @@ class LayoutEditor internal constructor(
         return true
     }
 
-    fun canMoveSelected(dx: Int, dy: Int): Boolean = moved(dx, dy) != null
+    /** The draft with the selected component moved by [dx], [dy] (pushing others aside), or null if that doesn't fit. */
+    fun movedSelected(dx: Int, dy: Int): Layout? {
+        val layout = _draft.value ?: return null
+        return layout.withCellMoved(_selected.value ?: return null, dx, dy)
+    }
 
     fun moveSelected(dx: Int, dy: Int) {
-        moved(dx, dy)?.let { _draft.value = it }
+        movedSelected(dx, dy)?.let { _draft.value = it }
     }
 
     /** Whether the selected component can grow (or, with negative values, shrink) while staying valid. */
@@ -108,8 +113,6 @@ class LayoutEditor internal constructor(
     fun resizeSelected(dw: Int, dh: Int) {
         resized(dw, dh)?.let { _draft.value = it }
     }
-
-    private fun moved(dx: Int, dy: Int) = changeSelected { it.copy(x = it.x + dx, y = it.y + dy) }
 
     private fun resized(dw: Int, dh: Int) = changeSelected { it.copy(w = it.w + dw, h = it.h + dh) }
 

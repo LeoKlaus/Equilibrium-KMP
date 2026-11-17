@@ -1,5 +1,6 @@
 package me.wehrfritz.equilibrium.ui.layout
 
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -29,6 +30,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
@@ -147,6 +149,7 @@ private fun PageGrid(
             MaxCellSize,
         ).coerceAtLeast(0.dp)
         val slotColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
+        var dragOffset by remember { mutableStateOf<Offset?>(null) }
 
         Box(
             Modifier
@@ -155,35 +158,44 @@ private fun PageGrid(
                 .drawBehind { if (editing) drawGridSlots(page.columns, page.rows, cellSize.toPx(), GridGap.toPx(), slotColor) }
                 .pointerInput(editing) { if (editing) detectTapGestures { editor.select(null) } },
         ) {
+            val step = cellSize + GridGap
+            val stepPx = with(LocalDensity.current) { step.toPx() }
+            val shift = dragOffset?.let { (it.x / stepPx).roundToInt() to (it.y / stepPx).roundToInt() }
+            val preview = shift?.let { (dx, dy) -> editor.movedSelected(dx, dy) }
+                ?.pages?.firstOrNull { it.id == page.id }?.cells?.associateBy { it.id }
+
             page.cells.forEach { cell ->
-                val step = cellSize + GridGap
-                var drag by remember(cell.id) { mutableStateOf(Offset.Zero) }
-                val dragging = drag != Offset.Zero
-                Box(
-                    Modifier
-                        .offset(step * cell.x, step * cell.y)
-                        .size(cellSize.span(cell.w), cellSize.span(cell.h))
-                        .zIndex(if (dragging) 1f else 0f)
-                        .graphicsLayer { translationX = drag.x; translationY = drag.y; alpha = if (dragging) 0.8f else 1f },
-                ) {
-                    CellContent(cell, actions, (cellSize.value * 0.22f).coerceIn(8f, 14f).sp)
-                    if (editing) {
-                        val stepPx = with(LocalDensity.current) { step.toPx() }
-                        fun target(offset: Offset) = (offset.x / stepPx).roundToInt() to (offset.y / stepPx).roundToInt()
-                        val valid = target(drag).let { (dx, dy) -> !dragging || editor.canMoveSelected(dx, dy) }
-                        CellEditOverlay(
-                            selected = cell.id == selected,
-                            invalid = !valid,
-                            onTap = { editor.select(cell.id) },
-                            onDragStart = { editor.select(cell.id) },
-                            onDrag = { drag += it },
-                            onDragEnd = {
-                                val (dx, dy) = target(drag)
-                                drag = Offset.Zero
-                                editor.moveSelected(dx, dy)
+                key(cell.id) {
+                    val dragged = dragOffset != null && cell.id == selected
+                    val shown = if (dragged) cell else preview?.get(cell.id) ?: cell
+                    val x by animateDpAsState(step * shown.x)
+                    val y by animateDpAsState(step * shown.y)
+                    Box(
+                        Modifier
+                            .offset(x, y)
+                            .size(cellSize.span(cell.w), cellSize.span(cell.h))
+                            .zIndex(if (dragged) 1f else 0f)
+                            .graphicsLayer {
+                                translationX = if (dragged) dragOffset?.x ?: 0f else 0f
+                                translationY = if (dragged) dragOffset?.y ?: 0f else 0f
+                                alpha = if (dragged) 0.8f else 1f
                             },
-                            onDragCancel = { drag = Offset.Zero },
-                        )
+                    ) {
+                        CellContent(cell, actions, (cellSize.value * 0.22f).coerceIn(8f, 14f).sp)
+                        if (editing) {
+                            CellEditOverlay(
+                                selected = cell.id == selected,
+                                invalid = dragged && preview == null,
+                                onTap = { editor.select(cell.id) },
+                                onDragStart = { editor.select(cell.id); dragOffset = Offset.Zero },
+                                onDrag = { dragOffset = dragOffset?.plus(it) },
+                                onDragEnd = {
+                                    shift?.let { (dx, dy) -> editor.moveSelected(dx, dy) }
+                                    dragOffset = null
+                                },
+                                onDragCancel = { dragOffset = null },
+                            )
+                        }
                     }
                 }
             }
@@ -201,6 +213,7 @@ private fun CellEditOverlay(
     onDragEnd: () -> Unit,
     onDragCancel: () -> Unit,
 ) {
+    val currentDragEnd by rememberUpdatedState(onDragEnd)
     val color = if (invalid) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
     val outline = if (selected) Modifier.border(2.dp, color, RoundedCornerShape(14.dp)) else Modifier
     Box(
@@ -211,7 +224,7 @@ private fun CellEditOverlay(
             .pointerInput(Unit) {
                 detectDragGestures(
                     onDragStart = { onDragStart() },
-                    onDragEnd = onDragEnd,
+                    onDragEnd = { currentDragEnd() },
                     onDragCancel = onDragCancel,
                 ) { change, amount ->
                     change.consume()
