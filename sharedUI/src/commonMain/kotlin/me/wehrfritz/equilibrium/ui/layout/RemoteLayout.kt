@@ -1,6 +1,7 @@
 package me.wehrfritz.equilibrium.ui.layout
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -26,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -37,6 +39,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import me.wehrfritz.equilibrium.api.Command
 import me.wehrfritz.equilibrium.api.Layout
 import me.wehrfritz.equilibrium.api.LayoutCell
@@ -148,14 +151,20 @@ private fun SlotButton(slot: Slot, textSize: TextUnit, commands: Map<Int, Comman
 
 @Composable
 private fun PageDots(state: PagerState) {
-    Row(
-        Modifier.fillMaxWidth().padding(bottom = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-    ) {
+    val scope = rememberCoroutineScope()
+
+    Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.Center) {
         repeat(state.pageCount) { index ->
             val color = if (index == state.currentPage) MaterialTheme.colorScheme.primary
             else MaterialTheme.colorScheme.outlineVariant
-            Box(Modifier.size(8.dp).background(color, CircleShape))
+            Box(
+                Modifier
+                    .size(32.dp)
+                    .clickable(onClickLabel = "Go to page ${index + 1}") { scope.launch { state.animateScrollToPage(index) } },
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(Modifier.size(8.dp).background(color, CircleShape))
+            }
         }
     }
 }
