@@ -11,8 +11,10 @@ import me.wehrfritz.equilibrium.api.LayoutCell
 import me.wehrfritz.equilibrium.api.LayoutComponent
 import me.wehrfritz.equilibrium.api.LayoutResponse
 import me.wehrfritz.equilibrium.api.newCellId
+import me.wehrfritz.equilibrium.api.Slot
 import me.wehrfritz.equilibrium.api.withCellChanged
 import me.wehrfritz.equilibrium.api.withCellMoved
+import me.wehrfritz.equilibrium.api.withSlot
 import me.wehrfritz.equilibrium.api.withColumns
 import me.wehrfritz.equilibrium.api.withComponent
 import me.wehrfritz.equilibrium.api.withRows
@@ -121,6 +123,11 @@ class LayoutEditor internal constructor(
         val id = _selected.value ?: return null
         val type = layout.pages.flatMap { it.cells }.firstOrNull { it.id == id }?.component?.type ?: return null
         return layout.withCellChanged(id, _catalog.value?.components?.firstOrNull { it.type == type }, change)
+    }
+
+    /** Sets (or with null removes) the slot [key] of component [cellId]. */
+    fun setSlot(cellId: String, key: String, slot: Slot?) {
+        _draft.update { it?.withSlot(cellId, key, slot) }
     }
 
     fun removeSelected() {

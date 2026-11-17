@@ -40,6 +40,7 @@ import me.wehrfritz.equilibrium.api.SceneStatus
 import me.wehrfritz.equilibrium.ui.LocalEquilibriumSession
 import me.wehrfritz.equilibrium.ui.layout.LayoutEditActions
 import me.wehrfritz.equilibrium.ui.layout.LayoutEditMenu
+import me.wehrfritz.equilibrium.ui.layout.CommandGroup
 import me.wehrfritz.equilibrium.ui.layout.RemoteLayout
 
 /** Ported from `Scenes/SceneDetailView.swift`: the scene's control layout, plus the start/stop and macros toolbar. */
@@ -165,7 +166,7 @@ fun SceneDetailScreen(
     ) { insets ->
         RemoteLayout(
             editor = editor,
-            commands = scene.devices.orEmpty().flatMap { it.commands.orEmpty() }.associateBy { it.id ?: -1 },
+            commandGroups = scene.devices.orEmpty().map { CommandGroup(it.name, it.commands.orEmpty()) },
             onCommand = ::sendCommand,
             onError = onError,
             modifier = Modifier.padding(insets),

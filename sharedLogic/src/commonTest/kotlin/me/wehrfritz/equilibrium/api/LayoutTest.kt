@@ -263,4 +263,38 @@ class LayoutTest {
         assertNull(layout.withCellMoved("a", -1, 0))
         assertNull(layout.withCellMoved("missing", 0, 0))
     }
+
+    @Test
+    fun slotsAreReadAndReplacedByKeyForEveryComponentType() {
+        val dpad = LayoutComponent.Dpad(up = Slot(1)).withSlot("top_left", Slot(2)).withSlot("up", null)
+        assertEquals(LayoutComponent.Dpad(topLeft = Slot(2)), dpad)
+        assertEquals(Slot(2), dpad.slot("top_left"))
+
+        assertEquals(LayoutComponent.Button(Slot()), LayoutComponent.Button(Slot(3)).withSlot("slot", null))
+        assertEquals(LayoutComponent.Rocker(center = Slot(4)), LayoutComponent.Rocker().withSlot("center", Slot(4)))
+        assertEquals(LayoutComponent.Colors(blue = Slot(5)), LayoutComponent.Colors().withSlot("blue", Slot(5)))
+        assertEquals(LayoutComponent.Numpad(mapOf(0 to Slot(6))), LayoutComponent.Numpad().withSlot("0", Slot(6)))
+        assertEquals(LayoutComponent.Numpad(), LayoutComponent.Numpad(mapOf(0 to Slot(6))).withSlot("0", null))
+    }
+
+    @Test
+    fun transportSlotsCanBeAppendedReplacedAndRemoved() {
+        val transport = LayoutComponent.Transport(listOf(Slot(1), Slot(2)))
+
+        assertEquals(LayoutComponent.Transport(listOf(Slot(1), Slot(2), Slot(3))), transport.withSlot("2", Slot(3)))
+        assertEquals(LayoutComponent.Transport(listOf(Slot(1), Slot(9))), transport.withSlot("1", Slot(9)))
+        assertEquals(LayoutComponent.Transport(listOf(Slot(2))), transport.withSlot("0", null))
+        assertEquals(transport, transport.withSlot("5", Slot(3)))
+        assertNull(transport.slot("2"))
+    }
+
+    @Test
+    fun aLayoutChangesOnlyTheNamedCellsSlot() {
+        val layout = Layout(pages = listOf(LayoutPage("p", 2, 1, listOf(LayoutCell("a", 0, 0, 1, 1, LayoutComponent.Button()), LayoutCell("b", 1, 0, 1, 1, LayoutComponent.Button())))))
+
+        val changed = layout.withSlot("b", "slot", Slot(7, label = "Hi"))
+
+        assertEquals(LayoutComponent.Button(), cell(changed, "a").component)
+        assertEquals(LayoutComponent.Button(Slot(7, label = "Hi")), cell(changed, "b").component)
+    }
 }

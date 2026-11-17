@@ -128,6 +128,58 @@ fun Layout.withCellMoved(cellId: String, dx: Int, dy: Int): Layout? {
 fun Layout.withoutCell(cellId: String): Layout =
     copy(pages = pages.map { page -> page.copy(cells = page.cells.filterNot { it.id == cellId }) })
 
+/** The slot a component keeps under [key] (see [withSlot]). */
+fun LayoutComponent.slot(key: String): Slot? = when (this) {
+    is LayoutComponent.Button -> slot
+    is LayoutComponent.Dpad -> when (key) {
+        "up" -> up; "down" -> down; "left" -> left; "right" -> right; "select" -> select
+        "top_left" -> topLeft; "top_right" -> topRight; "bottom_left" -> bottomLeft; "bottom_right" -> bottomRight
+        else -> null
+    }
+    is LayoutComponent.Rocker -> when (key) { "plus" -> plus; "minus" -> minus; "center" -> center; else -> null }
+    is LayoutComponent.Transport -> key.toIntOrNull()?.let(buttons::getOrNull)
+    is LayoutComponent.Numpad -> key.toIntOrNull()?.let(digits::get)
+    is LayoutComponent.Colors -> when (key) { "red" -> red; "green" -> green; "yellow" -> yellow; "blue" -> blue; else -> null }
+    is LayoutComponent.Unknown -> null
+}
+
+/**
+ * Replaces the slot under [key], or removes it with a null [slot]. A button always keeps its one slot,
+ * and a transport key one past its last button appends a new one.
+ */
+fun LayoutComponent.withSlot(key: String, slot: Slot?): LayoutComponent = when (this) {
+    is LayoutComponent.Button -> copy(slot = slot ?: Slot())
+    is LayoutComponent.Dpad -> when (key) {
+        "up" -> copy(up = slot); "down" -> copy(down = slot); "left" -> copy(left = slot); "right" -> copy(right = slot)
+        "select" -> copy(select = slot); "top_left" -> copy(topLeft = slot); "top_right" -> copy(topRight = slot)
+        "bottom_left" -> copy(bottomLeft = slot); "bottom_right" -> copy(bottomRight = slot)
+        else -> this
+    }
+    is LayoutComponent.Rocker -> when (key) {
+        "plus" -> copy(plus = slot); "minus" -> copy(minus = slot); "center" -> copy(center = slot)
+        else -> this
+    }
+    is LayoutComponent.Transport -> key.toIntOrNull()?.takeIf { it in 0..buttons.size }?.let { index ->
+        copy(
+            buttons = when {
+                slot == null -> buttons.filterIndexed { i, _ -> i != index }
+                index == buttons.size -> buttons + slot
+                else -> buttons.mapIndexed { i, old -> if (i == index) slot else old }
+            },
+        )
+    } ?: this
+    is LayoutComponent.Numpad -> key.toIntOrNull()?.takeIf { it in 0..9 }
+        ?.let { copy(digits = if (slot == null) digits - it else digits + (it to slot)) } ?: this
+    is LayoutComponent.Colors -> when (key) {
+        "red" -> copy(red = slot); "green" -> copy(green = slot); "yellow" -> copy(yellow = slot); "blue" -> copy(blue = slot)
+        else -> this
+    }
+    is LayoutComponent.Unknown -> this
+}
+
+fun Layout.withSlot(cellId: String, key: String, slot: Slot?): Layout =
+    copy(pages = pages.map { page -> page.copy(cells = page.cells.map { if (it.id == cellId) it.copy(component = it.component.withSlot(key, slot)) else it }) })
+
 /** What a button-like element triggers, with optional presentation overrides. */
 @Serializable
 data class Slot(

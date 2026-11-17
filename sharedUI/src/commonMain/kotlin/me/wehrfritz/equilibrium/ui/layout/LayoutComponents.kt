@@ -1,5 +1,6 @@
 package me.wehrfritz.equilibrium.ui.layout
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -39,6 +40,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
@@ -50,28 +53,66 @@ import me.wehrfritz.equilibrium.api.LayoutComponent
 import me.wehrfritz.equilibrium.api.RemoteButton
 import me.wehrfritz.equilibrium.api.Slot
 
-/** Resolves slots to the commands they trigger. A slot whose command is gone is shown disabled. */
+/**
+ * Resolves slots to the commands they trigger. While [editing], pressing a slot opens it for editing
+ * instead, and every slot stays tappable so empty ones can be filled.
+ */
 @Immutable
-internal class SlotActions(private val commands: Map<Int, Command>, private val onCommand: (Int) -> Unit) {
-    fun isEnabled(slot: Slot?): Boolean = slot?.commandId?.let(commands::containsKey) == true
+internal class SlotActions(
+    private val commands: Map<Int, Command>,
+    private val onCommand: (Int) -> Unit,
+    val editing: Boolean = false,
+    private val cellId: String = "",
+    private val onEditSlot: (cellId: String, key: String) -> Unit = { _, _ -> },
+) {
+    fun forCell(id: String) = SlotActions(commands, onCommand, editing, id, onEditSlot)
+
+    fun isAssigned(slot: Slot?): Boolean = slot?.commandId?.let(commands::containsKey) == true
+
+    fun isEnabled(slot: Slot?): Boolean = editing || isAssigned(slot)
 
     fun button(slot: Slot): RemoteButton? = slot.commandId?.let(commands::get)?.button
 
     fun label(slot: Slot): String = slot.label ?: slot.commandId?.let(commands::get)?.name.orEmpty()
 
-    fun press(slot: Slot) {
-        slot.commandId?.let(onCommand)
+    fun press(key: String, slot: Slot?) {
+        if (editing) onEditSlot(cellId, key) else slot?.commandId?.let(onCommand)
     }
 }
 
+/** Outlines a slot that is present but has no working command while editing. */
 @Composable
-internal fun SlotButton(slot: Slot, actions: SlotActions, textSize: TextUnit, modifier: Modifier = Modifier, maxLines: Int = 2) {
+private fun Modifier.unassignedMarker(actions: SlotActions, slot: Slot?, shape: Shape): Modifier =
+    if (actions.editing && slot != null && !actions.isAssigned(slot)) border(1.5.dp, MaterialTheme.colorScheme.error, shape) else this
+
+/** What an absent slot shows while editing, so it can be tapped to add one. */
+@Composable
+private fun EmptySlot(key: String, actions: SlotActions, shape: Shape, modifier: Modifier) {
+    Box(
+        modifier
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+            .clickable { actions.press(key, null) },
+        contentAlignment = Alignment.Center,
+    ) { Icon(Icons.Filled.Add, "Add", Modifier.alpha(0.5f)) }
+}
+
+private val ButtonShape = RoundedCornerShape(14.dp)
+
+@Composable
+internal fun SlotButton(
+    slot: Slot,
+    key: String,
+    actions: SlotActions,
+    textSize: TextUnit,
+    modifier: Modifier = Modifier,
+    maxLines: Int = 2,
+) {
     FilledTonalButton(
-        onClick = { actions.press(slot) },
+        onClick = { actions.press(key, slot) },
         enabled = actions.isEnabled(slot),
-        shape = RoundedCornerShape(14.dp),
+        shape = ButtonShape,
         contentPadding = PaddingValues(4.dp),
-        modifier = modifier,
+        modifier = modifier.unassignedMarker(actions, slot, ButtonShape),
     ) {
         SlotLabel(actions.label(slot), textSize, maxLines)
     }
@@ -91,22 +132,28 @@ private fun SlotLabel(text: String, textSize: TextUnit, maxLines: Int = 1) {
 internal fun RockerView(rocker: LayoutComponent.Rocker, actions: SlotActions, textSize: TextUnit, modifier: Modifier = Modifier) {
     Surface(modifier, shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.secondaryContainer) {
         Column(Modifier.fillMaxSize()) {
-            RockerSegment(rocker.plus, actions, Modifier.weight(1f)) { Icon(Icons.Filled.Add, "Up") }
-            rocker.center?.let { slot ->
-                RockerSegment(slot, actions, Modifier.weight(1f)) { SlotLabel(actions.label(slot), textSize) }
+            RockerSegment("plus", rocker.plus, actions, Modifier.weight(1f)) { Icon(Icons.Filled.Add, "Up") }
+            val center = rocker.center
+            if (center != null || actions.editing) {
+                RockerSegment("center", center, actions, Modifier.weight(1f)) {
+                    if (center != null) SlotLabel(actions.label(center), textSize) else Icon(Icons.Filled.Add, null)
+                }
             }
-            RockerSegment(rocker.minus, actions, Modifier.weight(1f)) { Icon(Icons.Filled.Remove, "Down") }
+            RockerSegment("minus", rocker.minus, actions, Modifier.weight(1f)) { Icon(Icons.Filled.Remove, "Down") }
         }
     }
 }
 
 @Composable
-private fun RockerSegment(slot: Slot?, actions: SlotActions, modifier: Modifier, content: @Composable () -> Unit) {
+private fun RockerSegment(key: String, slot: Slot?, actions: SlotActions, modifier: Modifier, content: @Composable () -> Unit) {
     Box(
-        modifier.fillMaxWidth().clickable(enabled = actions.isEnabled(slot)) { slot?.let(actions::press) },
+        modifier
+            .fillMaxWidth()
+            .unassignedMarker(actions, slot, RoundedCornerShape(12.dp))
+            .clickable(enabled = actions.isEnabled(slot)) { actions.press(key, slot) },
         contentAlignment = Alignment.Center,
     ) {
-        if (slot != null) content()
+        if (slot != null) content() else if (actions.editing) Box(Modifier.alpha(0.3f)) { content() }
     }
 }
 
@@ -124,46 +171,58 @@ internal fun DpadView(dpad: LayoutComponent.Dpad, actions: SlotActions, textSize
                 color = MaterialTheme.colorScheme.secondaryContainer,
             ) {
                 Box(Modifier.fillMaxSize().padding(side * 0.03f)) {
-                    DpadArrow(dpad.up, Icons.Filled.ArrowDropUp, "Up", actions, arrowSize, Modifier.align(Alignment.TopCenter))
-                    DpadArrow(dpad.down, Icons.Filled.ArrowDropDown, "Down", actions, arrowSize, Modifier.align(Alignment.BottomCenter))
-                    DpadArrow(dpad.left, Icons.AutoMirrored.Filled.ArrowLeft, "Left", actions, arrowSize, Modifier.align(Alignment.CenterStart))
-                    DpadArrow(dpad.right, Icons.AutoMirrored.Filled.ArrowRight, "Right", actions, arrowSize, Modifier.align(Alignment.CenterEnd))
-                    dpad.select?.let { slot ->
+                    DpadArrow("up", dpad.up, Icons.Filled.ArrowDropUp, "Up", actions, arrowSize, Modifier.align(Alignment.TopCenter))
+                    DpadArrow("down", dpad.down, Icons.Filled.ArrowDropDown, "Down", actions, arrowSize, Modifier.align(Alignment.BottomCenter))
+                    DpadArrow("left", dpad.left, Icons.AutoMirrored.Filled.ArrowLeft, "Left", actions, arrowSize, Modifier.align(Alignment.CenterStart))
+                    DpadArrow("right", dpad.right, Icons.AutoMirrored.Filled.ArrowRight, "Right", actions, arrowSize, Modifier.align(Alignment.CenterEnd))
+                    val select = dpad.select
+                    if (select != null || actions.editing) {
                         Surface(
-                            onClick = { actions.press(slot) },
-                            modifier = Modifier.align(Alignment.Center).size(side * 0.32f),
-                            enabled = actions.isEnabled(slot),
+                            onClick = { actions.press("select", select) },
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .size(side * 0.32f)
+                                .unassignedMarker(actions, select, CircleShape),
+                            enabled = actions.isEnabled(select),
                             shape = CircleShape,
                             color = MaterialTheme.colorScheme.primaryContainer,
                         ) {
-                            Box(contentAlignment = Alignment.Center) { SlotLabel(actions.label(slot), textSize) }
+                            Box(contentAlignment = Alignment.Center) {
+                                if (select != null) SlotLabel(actions.label(select), textSize) else Icon(Icons.Filled.Add, null, Modifier.alpha(0.5f))
+                            }
                         }
                     }
                 }
             }
-            DpadCorner(dpad.topLeft, actions, textSize, cornerSize, Modifier.align(Alignment.TopStart))
-            DpadCorner(dpad.topRight, actions, textSize, cornerSize, Modifier.align(Alignment.TopEnd))
-            DpadCorner(dpad.bottomLeft, actions, textSize, cornerSize, Modifier.align(Alignment.BottomStart))
-            DpadCorner(dpad.bottomRight, actions, textSize, cornerSize, Modifier.align(Alignment.BottomEnd))
+            DpadCorner("top_left", dpad.topLeft, actions, textSize, cornerSize, Modifier.align(Alignment.TopStart))
+            DpadCorner("top_right", dpad.topRight, actions, textSize, cornerSize, Modifier.align(Alignment.TopEnd))
+            DpadCorner("bottom_left", dpad.bottomLeft, actions, textSize, cornerSize, Modifier.align(Alignment.BottomStart))
+            DpadCorner("bottom_right", dpad.bottomRight, actions, textSize, cornerSize, Modifier.align(Alignment.BottomEnd))
         }
     }
 }
 
 @Composable
-private fun DpadArrow(slot: Slot?, icon: ImageVector, description: String, actions: SlotActions, size: Dp, modifier: Modifier) {
-    if (slot == null) return
-    IconButton(onClick = { actions.press(slot) }, enabled = actions.isEnabled(slot), modifier = modifier.size(size)) {
-        Icon(icon, description, Modifier.size(size))
+private fun DpadArrow(key: String, slot: Slot?, icon: ImageVector, description: String, actions: SlotActions, size: Dp, modifier: Modifier) {
+    if (slot == null && !actions.editing) return
+    IconButton(
+        onClick = { actions.press(key, slot) },
+        enabled = actions.isEnabled(slot),
+        modifier = modifier.size(size).unassignedMarker(actions, slot, CircleShape),
+    ) {
+        Icon(icon, description, Modifier.size(size).alpha(if (slot == null) 0.3f else 1f))
     }
 }
 
 @Composable
-private fun DpadCorner(slot: Slot?, actions: SlotActions, textSize: TextUnit, size: Dp, modifier: Modifier) {
-    if (slot != null) SlotButton(slot, actions, textSize, modifier.size(size), maxLines = 1)
+private fun DpadCorner(key: String, slot: Slot?, actions: SlotActions, textSize: TextUnit, size: Dp, modifier: Modifier) {
+    when {
+        slot != null -> SlotButton(slot, key, actions, textSize, modifier.size(size), maxLines = 1)
+        actions.editing -> EmptySlot(key, actions, ButtonShape, modifier.size(size))
+    }
 }
 
 private val ComponentGap = 6.dp
-private val ButtonShape = RoundedCornerShape(14.dp)
 
 /** Fills [columns] x rows evenly with [items]; a null item leaves its cell empty. */
 @Composable
@@ -181,14 +240,20 @@ private fun <T : Any> ButtonGrid(items: List<T?>, columns: Int, modifier: Modifi
 
 @Composable
 internal fun TransportView(transport: LayoutComponent.Transport, rows: Int, actions: SlotActions, textSize: TextUnit, modifier: Modifier = Modifier) {
-    val perRow = (transport.buttons.size + rows - 1) / rows
-    ButtonGrid(transport.buttons, perRow.coerceAtLeast(1), modifier) { slot, buttonModifier ->
+    val indices = transport.buttons.indices.toList() + if (actions.editing) listOf(transport.buttons.size) else emptyList()
+    val perRow = (indices.size + rows - 1) / rows
+    ButtonGrid(indices, perRow.coerceAtLeast(1), modifier) { index, buttonModifier ->
+        val slot = transport.buttons.getOrNull(index)
+        if (slot == null) {
+            EmptySlot(index.toString(), actions, ButtonShape, buttonModifier)
+            return@ButtonGrid
+        }
         FilledTonalButton(
-            onClick = { actions.press(slot) },
+            onClick = { actions.press(index.toString(), slot) },
             enabled = actions.isEnabled(slot),
             shape = ButtonShape,
             contentPadding = PaddingValues(0.dp),
-            modifier = buttonModifier,
+            modifier = buttonModifier.unassignedMarker(actions, slot, ButtonShape),
         ) {
             val icons = if (slot.label == null) transportIcons(actions.button(slot)) else emptyList()
             if (icons.isEmpty()) SlotLabel(actions.label(slot), textSize)
@@ -213,17 +278,16 @@ private fun transportIcons(button: RemoteButton?): List<ImageVector> = when (but
 @Composable
 internal fun ColorsView(colors: LayoutComponent.Colors, actions: SlotActions, modifier: Modifier = Modifier) {
     val buttons = listOf(
-        colors.red to Color(0xFFE53935), colors.green to Color(0xFF43A047),
-        colors.yellow to Color(0xFFFDD835), colors.blue to Color(0xFF1E88E5),
+        Triple("red", colors.red, Color(0xFFE53935)), Triple("green", colors.green, Color(0xFF43A047)),
+        Triple("yellow", colors.yellow, Color(0xFFFDD835)), Triple("blue", colors.blue, Color(0xFF1E88E5)),
     )
-    ButtonGrid(buttons, columns = buttons.size, modifier) { (slot, color), buttonModifier ->
-        val enabled = actions.isEnabled(slot)
+    ButtonGrid(buttons, columns = buttons.size, modifier) { (key, slot, color), buttonModifier ->
         Surface(
-            onClick = { slot?.let(actions::press) },
-            modifier = buttonModifier,
-            enabled = enabled,
+            onClick = { actions.press(key, slot) },
+            modifier = buttonModifier.unassignedMarker(actions, slot, ButtonShape),
+            enabled = actions.isEnabled(slot),
             shape = ButtonShape,
-            color = color.copy(alpha = if (enabled) 1f else 0.2f),
+            color = color.copy(alpha = if (actions.isAssigned(slot)) 1f else 0.2f),
         ) {}
     }
 }
@@ -234,11 +298,11 @@ internal fun NumpadView(numpad: LayoutComponent.Numpad, actions: SlotActions, te
     ButtonGrid(keys, columns = 3, modifier) { digit, buttonModifier ->
         val slot = numpad.digits[digit]
         FilledTonalButton(
-            onClick = { slot?.let(actions::press) },
+            onClick = { actions.press(digit.toString(), slot) },
             enabled = actions.isEnabled(slot),
             shape = ButtonShape,
             contentPadding = PaddingValues(0.dp),
-            modifier = buttonModifier,
+            modifier = buttonModifier.unassignedMarker(actions, slot, ButtonShape),
         ) {
             Text(digit.toString(), style = MaterialTheme.typography.titleMedium.copy(fontSize = textSize * 1.4f))
         }

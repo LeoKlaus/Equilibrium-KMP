@@ -37,6 +37,7 @@ import me.wehrfritz.equilibrium.api.Macro
 import me.wehrfritz.equilibrium.api.powerOffCommandId
 import me.wehrfritz.equilibrium.api.powerOnCommandId
 import me.wehrfritz.equilibrium.ui.LocalEquilibriumSession
+import me.wehrfritz.equilibrium.ui.layout.CommandGroup
 import me.wehrfritz.equilibrium.ui.layout.LayoutEditActions
 import me.wehrfritz.equilibrium.ui.layout.LayoutEditMenu
 import me.wehrfritz.equilibrium.ui.layout.RemoteLayout
@@ -166,7 +167,7 @@ fun DeviceDetailScreen(
     ) { insets ->
         RemoteLayout(
             editor = editor,
-            commands = commands.associateBy { it.id ?: -1 },
+            commandGroups = listOf(CommandGroup(device.name, commands)),
             onCommand = ::sendCommand,
             onError = onError,
             modifier = Modifier.padding(insets),

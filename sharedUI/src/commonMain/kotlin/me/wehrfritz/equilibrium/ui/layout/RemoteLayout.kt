@@ -65,17 +65,21 @@ import me.wehrfritz.equilibrium.api.Layout
 import me.wehrfritz.equilibrium.api.LayoutCell
 import me.wehrfritz.equilibrium.api.LayoutComponent
 import me.wehrfritz.equilibrium.api.LayoutPage
+import me.wehrfritz.equilibrium.api.slot
 import me.wehrfritz.equilibrium.hub.LayoutEditor
 
 private val GridGap = 8.dp
 private val GridPadding = 16.dp
 private val MaxCellSize = 80.dp
 
+/** The commands one device offers, for assigning to slots. */
+class CommandGroup(val title: String, val commands: List<Command>)
+
 /** Shows the editor's layout as swipeable pages, or its draft with grid controls while editing. */
 @Composable
 fun RemoteLayout(
     editor: LayoutEditor,
-    commands: Map<Int, Command>,
+    commandGroups: List<CommandGroup>,
     onCommand: (Int) -> Unit,
     onError: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -95,15 +99,42 @@ fun RemoteLayout(
     }
 
     val haptics = LocalHapticFeedback.current
+    val commands = remember(commandGroups) { commandGroups.flatMap { it.commands }.associateBy { it.id ?: -1 } }
+    var editedSlot by remember { mutableStateOf<Pair<String, String>?>(null) }
     val layout = draft ?: saved?.layout
     if (layout == null) {
         Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-    } else {
-        LayoutPages(layout, editor, draft != null, selected, SlotActions(commands) {
+        return
+    }
+
+    val actions = SlotActions(
+        commands,
+        onCommand = {
             haptics.performHapticFeedback(HapticFeedbackType.VirtualKey)
             onCommand(it)
-        }, onError, modifier)
+        },
+        editing = draft != null,
+        onEditSlot = { cellId, key ->
+            editor.select(cellId)
+            editedSlot = cellId to key
+        },
+    )
+    LayoutPages(layout, editor, draft != null, selected, actions, onError, modifier)
+
+    val (cellId, key) = editedSlot ?: return
+    val component = layout.pages.firstNotNullOfOrNull { page -> page.cells.firstOrNull { it.id == cellId } }?.component
+    if (draft == null || component == null) {
+        editedSlot = null
+        return
     }
+    SlotEditDialog(
+        component = component,
+        key = key,
+        slot = component.slot(key),
+        groups = commandGroups,
+        onApply = { editor.setSlot(cellId, key, it) },
+        onDismiss = { editedSlot = null },
+    )
 }
 
 @Composable
@@ -175,17 +206,7 @@ private fun PageGrid(
                             .offset(x, y)
                             .size(cellSize.span(cell.w), cellSize.span(cell.h))
                             .zIndex(if (dragged) 1f else 0f)
-                            .graphicsLayer {
-                                translationX = if (dragged) dragOffset?.x ?: 0f else 0f
-                                translationY = if (dragged) dragOffset?.y ?: 0f else 0f
-                                alpha = if (dragged) 0.8f else 1f
-                            },
-                    ) {
-                        CellContent(cell, actions, (cellSize.value * 0.22f).coerceIn(8f, 14f).sp)
-                        if (editing) {
-                            CellEditOverlay(
-                                selected = cell.id == selected,
-                                invalid = dragged && preview == null,
+                            .then(if (editing) Modifier.editGestures(
                                 onTap = { editor.select(cell.id) },
                                 onDragStart = { editor.select(cell.id); dragOffset = Offset.Zero },
                                 onDrag = { dragOffset = dragOffset?.plus(it) },
@@ -194,7 +215,17 @@ private fun PageGrid(
                                     dragOffset = null
                                 },
                                 onDragCancel = { dragOffset = null },
-                            )
+                            ) else Modifier)
+                            .graphicsLayer {
+                                translationX = if (dragged) dragOffset?.x ?: 0f else 0f
+                                translationY = if (dragged) dragOffset?.y ?: 0f else 0f
+                                alpha = if (dragged) 0.8f else 1f
+                            },
+                    ) {
+                        CellContent(cell, actions.forCell(cell.id), (cellSize.value * 0.22f).coerceIn(8f, 14f).sp)
+                        if (editing && cell.id == selected) {
+                            val color = if (dragged && preview == null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                            Box(Modifier.fillMaxSize().border(2.dp, color, RoundedCornerShape(14.dp)))
                         }
                     }
                 }
@@ -203,35 +234,28 @@ private fun PageGrid(
     }
 }
 
+/** Tap to select and drag to move; slots inside the component handle their own taps. */
 @Composable
-private fun CellEditOverlay(
-    selected: Boolean,
-    invalid: Boolean,
+private fun Modifier.editGestures(
     onTap: () -> Unit,
     onDragStart: () -> Unit,
     onDrag: (Offset) -> Unit,
     onDragEnd: () -> Unit,
     onDragCancel: () -> Unit,
-) {
-    val currentDragEnd by rememberUpdatedState(onDragEnd)
-    val color = if (invalid) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
-    val outline = if (selected) Modifier.border(2.dp, color, RoundedCornerShape(14.dp)) else Modifier
-    Box(
-        Modifier
-            .fillMaxSize()
-            .then(outline)
-            .pointerInput(Unit) { detectTapGestures { onTap() } }
-            .pointerInput(Unit) {
-                detectDragGestures(
-                    onDragStart = { onDragStart() },
-                    onDragEnd = { currentDragEnd() },
-                    onDragCancel = onDragCancel,
-                ) { change, amount ->
-                    change.consume()
-                    onDrag(amount)
-                }
-            },
-    )
+): Modifier {
+    val tap by rememberUpdatedState(onTap)
+    val start by rememberUpdatedState(onDragStart)
+    val drag by rememberUpdatedState(onDrag)
+    val end by rememberUpdatedState(onDragEnd)
+    val cancel by rememberUpdatedState(onDragCancel)
+
+    return pointerInput(Unit) { detectTapGestures { tap() } }
+        .pointerInput(Unit) {
+            detectDragGestures(onDragStart = { start() }, onDragEnd = { end() }, onDragCancel = { cancel() }) { change, amount ->
+                change.consume()
+                drag(amount)
+            }
+        }
 }
 
 private fun DrawScope.drawGridSlots(columns: Int, rows: Int, cell: Float, gap: Float, color: Color) {
@@ -246,7 +270,7 @@ private fun DrawScope.drawGridSlots(columns: Int, rows: Int, cell: Float, gap: F
 private fun CellContent(cell: LayoutCell, actions: SlotActions, textSize: TextUnit) {
     val modifier = Modifier.fillMaxSize()
     when (val component = cell.component) {
-        is LayoutComponent.Button -> SlotButton(component.slot, actions, textSize, modifier)
+        is LayoutComponent.Button -> SlotButton(component.slot, "slot", actions, textSize, modifier)
         is LayoutComponent.Rocker -> RockerView(component, actions, textSize, modifier)
         is LayoutComponent.Dpad -> DpadView(component, actions, textSize, modifier)
         is LayoutComponent.Transport -> TransportView(component, cell.h, actions, textSize, modifier)
