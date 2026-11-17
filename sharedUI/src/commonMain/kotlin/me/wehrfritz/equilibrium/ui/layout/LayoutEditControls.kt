@@ -8,14 +8,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material3.AlertDialog
@@ -101,7 +97,6 @@ internal fun LayoutEditPanel(editor: LayoutEditor, layout: Layout, pageIndex: In
         }
         if (cell != null) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                MoveControls(editor)
                 Stepper("Width", cell.w, editor.canResizeSelected(-1, 0), editor.canResizeSelected(1, 0)) { editor.resizeSelected(it, 0) }
                 Stepper("Height", cell.h, editor.canResizeSelected(0, -1), editor.canResizeSelected(0, 1)) { editor.resizeSelected(0, it) }
             }
@@ -141,19 +136,6 @@ internal fun LayoutEditPanel(editor: LayoutEditor, layout: Layout, pageIndex: In
             confirmButton = {},
             dismissButton = { TextButton(onClick = { picking = false }) { Text("Cancel") } },
         )
-    }
-}
-
-@Composable
-private fun MoveControls(editor: LayoutEditor) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("Move", style = MaterialTheme.typography.labelSmall)
-        Row {
-            StepButton(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Move left", editor.canMoveSelected(-1, 0)) { editor.moveSelected(-1, 0) }
-            StepButton(Icons.Filled.KeyboardArrowUp, "Move up", editor.canMoveSelected(0, -1)) { editor.moveSelected(0, -1) }
-            StepButton(Icons.Filled.KeyboardArrowDown, "Move down", editor.canMoveSelected(0, 1)) { editor.moveSelected(0, 1) }
-            StepButton(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Move right", editor.canMoveSelected(1, 0)) { editor.moveSelected(1, 0) }
-        }
     }
 }
 

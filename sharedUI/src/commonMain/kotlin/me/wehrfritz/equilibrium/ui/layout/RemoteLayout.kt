@@ -3,6 +3,7 @@ package me.wehrfritz.equilibrium.ui.layout
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,12 +29,17 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -50,6 +56,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CancellationException
+import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 import me.wehrfritz.equilibrium.api.Command
 import me.wehrfritz.equilibrium.api.Layout
@@ -114,7 +121,7 @@ private fun LayoutPages(
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Column(modifier.fillMaxSize()) {
             HorizontalPager(pagerState, Modifier.weight(1f)) { index ->
-                PageGrid(layout.pages[index], editing, selected, editor::select, actions)
+                PageGrid(layout.pages[index], editing, selected, editor, actions)
             }
             if (editing) LayoutEditPanel(editor, layout, pagerState.currentPage, selected, onMessage)
             if (layout.pages.size > 1) PageDots(pagerState)
@@ -127,7 +134,7 @@ private fun PageGrid(
     page: LayoutPage,
     editing: Boolean,
     selected: String?,
-    onSelect: (String?) -> Unit,
+    editor: LayoutEditor,
     actions: SlotActions,
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -146,16 +153,38 @@ private fun PageGrid(
                 .align(Alignment.Center)
                 .size(cellSize.span(page.columns), cellSize.span(page.rows))
                 .drawBehind { if (editing) drawGridSlots(page.columns, page.rows, cellSize.toPx(), GridGap.toPx(), slotColor) }
-                .pointerInput(editing) { if (editing) detectTapGestures { onSelect(null) } },
+                .pointerInput(editing) { if (editing) detectTapGestures { editor.select(null) } },
         ) {
             page.cells.forEach { cell ->
+                val step = cellSize + GridGap
+                var drag by remember(cell.id) { mutableStateOf(Offset.Zero) }
+                val dragging = drag != Offset.Zero
                 Box(
                     Modifier
-                        .offset((cellSize + GridGap) * cell.x, (cellSize + GridGap) * cell.y)
-                        .size(cellSize.span(cell.w), cellSize.span(cell.h)),
+                        .offset(step * cell.x, step * cell.y)
+                        .size(cellSize.span(cell.w), cellSize.span(cell.h))
+                        .zIndex(if (dragging) 1f else 0f)
+                        .graphicsLayer { translationX = drag.x; translationY = drag.y; alpha = if (dragging) 0.8f else 1f },
                 ) {
                     CellContent(cell, actions, (cellSize.value * 0.22f).coerceIn(8f, 14f).sp)
-                    if (editing) CellEditOverlay(selected = cell.id == selected, onTap = { onSelect(cell.id) })
+                    if (editing) {
+                        val stepPx = with(LocalDensity.current) { step.toPx() }
+                        fun target(offset: Offset) = (offset.x / stepPx).roundToInt() to (offset.y / stepPx).roundToInt()
+                        val valid = target(drag).let { (dx, dy) -> !dragging || editor.canMoveSelected(dx, dy) }
+                        CellEditOverlay(
+                            selected = cell.id == selected,
+                            invalid = !valid,
+                            onTap = { editor.select(cell.id) },
+                            onDragStart = { editor.select(cell.id) },
+                            onDrag = { drag += it },
+                            onDragEnd = {
+                                val (dx, dy) = target(drag)
+                                drag = Offset.Zero
+                                editor.moveSelected(dx, dy)
+                            },
+                            onDragCancel = { drag = Offset.Zero },
+                        )
+                    }
                 }
             }
         }
@@ -163,9 +192,33 @@ private fun PageGrid(
 }
 
 @Composable
-private fun CellEditOverlay(selected: Boolean, onTap: () -> Unit) {
-    val outline = if (selected) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(14.dp)) else Modifier
-    Box(Modifier.fillMaxSize().then(outline).pointerInput(Unit) { detectTapGestures { onTap() } })
+private fun CellEditOverlay(
+    selected: Boolean,
+    invalid: Boolean,
+    onTap: () -> Unit,
+    onDragStart: () -> Unit,
+    onDrag: (Offset) -> Unit,
+    onDragEnd: () -> Unit,
+    onDragCancel: () -> Unit,
+) {
+    val color = if (invalid) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+    val outline = if (selected) Modifier.border(2.dp, color, RoundedCornerShape(14.dp)) else Modifier
+    Box(
+        Modifier
+            .fillMaxSize()
+            .then(outline)
+            .pointerInput(Unit) { detectTapGestures { onTap() } }
+            .pointerInput(Unit) {
+                detectDragGestures(
+                    onDragStart = { onDragStart() },
+                    onDragEnd = onDragEnd,
+                    onDragCancel = onDragCancel,
+                ) { change, amount ->
+                    change.consume()
+                    onDrag(amount)
+                }
+            },
+    )
 }
 
 private fun DrawScope.drawGridSlots(columns: Int, rows: Int, cell: Float, gap: Float, color: Color) {
