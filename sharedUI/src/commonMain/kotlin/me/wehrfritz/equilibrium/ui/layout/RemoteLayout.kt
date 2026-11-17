@@ -40,6 +40,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -83,11 +85,15 @@ fun RemoteLayout(
         }
     }
 
+    val haptics = LocalHapticFeedback.current
     val layout = draft ?: saved?.layout
     if (layout == null) {
         Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
     } else {
-        LayoutPages(layout, editor, draft != null, selected, SlotActions(commands, onCommand), onError, modifier)
+        LayoutPages(layout, editor, draft != null, selected, SlotActions(commands) {
+            haptics.performHapticFeedback(HapticFeedbackType.VirtualKey)
+            onCommand(it)
+        }, onError, modifier)
     }
 }
 
