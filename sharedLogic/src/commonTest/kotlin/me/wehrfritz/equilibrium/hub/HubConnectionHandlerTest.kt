@@ -13,6 +13,8 @@ import kotlinx.coroutines.test.runTest
 import me.wehrfritz.equilibrium.api.Device
 import me.wehrfritz.equilibrium.api.DeviceType
 import me.wehrfritz.equilibrium.api.EquilibriumApiHandler
+import me.wehrfritz.equilibrium.api.Layout
+import me.wehrfritz.equilibrium.api.LayoutPage
 import me.wehrfritz.equilibrium.api.Scene
 import me.wehrfritz.equilibrium.api.equilibriumHttpClient
 import me.wehrfritz.equilibrium.storage.InMemoryKeyValueStore
@@ -223,5 +225,39 @@ class HubConnectionHandlerTest {
 
         assertNull(repo.currentHub.value)
         assertEquals(emptyList(), repo.hubs.value)
+    }
+
+    private val layoutResponse = """{"is_default":true,"layout":{"columns":5,"pages":[{"id":"page-1","rows":1,"cells":[]}]}}"""
+
+    @Test
+    fun layoutMethodsUseTheDeviceAndSceneLayoutEndpoints() = runTest {
+        val h = handler(repoWithSelectedHub()) { json(layoutResponse) }
+        val layout = Layout(columns = 5, pages = listOf(LayoutPage("page-1", 1)))
+
+        h.getDeviceLayout(1)
+        h.saveDeviceLayout(1, layout)
+        h.resetDeviceLayout(1)
+        h.getSceneLayout(2)
+        h.saveSceneLayout(2, layout)
+        h.resetSceneLayout(2)
+
+        assertEquals(
+            listOf(
+                HttpMethod.Get to "/devices/1/layout", HttpMethod.Put to "/devices/1/layout",
+                HttpMethod.Delete to "/devices/1/layout", HttpMethod.Get to "/scenes/2/layout",
+                HttpMethod.Put to "/scenes/2/layout", HttpMethod.Delete to "/scenes/2/layout",
+            ),
+            recorded.map { it.method to it.url.encodedPath },
+        )
+    }
+
+    @Test
+    fun layoutCatalogIsFetchedFromTheComponentsEndpoint() = runTest {
+        val h = handler(repoWithSelectedHub()) {
+            json("""{"max_columns":12,"max_rows":30,"max_pages":8,"components":[]}""")
+        }
+
+        assertEquals(12, h.getLayoutCatalog().maxColumns)
+        assertEquals("/layout/components", recorded.single().url.encodedPath)
     }
 }

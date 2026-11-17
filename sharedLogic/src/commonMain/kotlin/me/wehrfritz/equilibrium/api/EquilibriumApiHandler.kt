@@ -101,6 +101,12 @@ class EquilibriumApiHandler(
             setBody(body)
         }.body()
 
+    suspend inline fun <reified B, reified R> put(endpoint: ApiEndpoint, body: B): R =
+        executeRequest(endpoint, HttpMethod.Put) {
+            contentType(ContentType.Application.Json)
+            setBody(body)
+        }.body()
+
     // --- Swift: post(endpoint:) async throws ---
     @Throws(CancellationException::class, Exception::class)
     suspend fun post(endpoint: ApiEndpoint) {
@@ -119,6 +125,9 @@ class EquilibriumApiHandler(
     suspend fun delete(endpoint: ApiEndpoint) {
         executeRequest(endpoint, HttpMethod.Delete)
     }
+
+    suspend inline fun <reified T> deleteAs(endpoint: ApiEndpoint): T =
+        executeRequest(endpoint, HttpMethod.Delete).body()
 
     /**
      * Swift takes a `fileURL: URL` and reads it; `commonMain` has no filesystem, so the

@@ -29,6 +29,9 @@ import me.wehrfritz.equilibrium.api.Device
 import me.wehrfritz.equilibrium.api.EquilibriumApiException
 import me.wehrfritz.equilibrium.api.EquilibriumApiHandler
 import me.wehrfritz.equilibrium.api.IrResponse
+import me.wehrfritz.equilibrium.api.Layout
+import me.wehrfritz.equilibrium.api.LayoutCatalog
+import me.wehrfritz.equilibrium.api.LayoutResponse
 import me.wehrfritz.equilibrium.api.Macro
 import me.wehrfritz.equilibrium.api.Scene
 import me.wehrfritz.equilibrium.api.ServerInfo
@@ -220,6 +223,32 @@ class HubConnectionHandler internal constructor(
         requireApi().delete(ApiEndpoint.Device(id))
         _devices.value = _devices.value.filterNot { it.id == id }
     }
+    // endregion
+
+    // region Layouts
+    @Throws(CancellationException::class, Exception::class)
+    suspend fun getDeviceLayout(id: Int): LayoutResponse = requireApi().getAs(ApiEndpoint.DeviceLayout(id))
+
+    @Throws(CancellationException::class, Exception::class)
+    suspend fun saveDeviceLayout(id: Int, layout: Layout): LayoutResponse =
+        requireApi().put(ApiEndpoint.DeviceLayout(id), layout)
+
+    /** Discards the saved layout; the response is the generated default. */
+    @Throws(CancellationException::class, Exception::class)
+    suspend fun resetDeviceLayout(id: Int): LayoutResponse = requireApi().deleteAs(ApiEndpoint.DeviceLayout(id))
+
+    @Throws(CancellationException::class, Exception::class)
+    suspend fun getSceneLayout(id: Int): LayoutResponse = requireApi().getAs(ApiEndpoint.SceneLayout(id))
+
+    @Throws(CancellationException::class, Exception::class)
+    suspend fun saveSceneLayout(id: Int, layout: Layout): LayoutResponse =
+        requireApi().put(ApiEndpoint.SceneLayout(id), layout)
+
+    @Throws(CancellationException::class, Exception::class)
+    suspend fun resetSceneLayout(id: Int): LayoutResponse = requireApi().deleteAs(ApiEndpoint.SceneLayout(id))
+
+    @Throws(CancellationException::class, Exception::class)
+    suspend fun getLayoutCatalog(): LayoutCatalog = requireApi().getAs(ApiEndpoint.LayoutComponents)
     // endregion
 
     // region Bluetooth

@@ -15,6 +15,7 @@ sealed class ApiEndpoint(val path: String) {
 
     data object Devices : ApiEndpoint("/devices/")
     data class Device(val id: Int) : ApiEndpoint("/devices/$id")
+    data class DeviceLayout(val id: Int) : ApiEndpoint("/devices/$id/layout")
 
     data object BluetoothDevices : ApiEndpoint("/bluetooth/devices")
     data object BluetoothStartAdvert : ApiEndpoint("/bluetooth/start_advertisement")
@@ -31,10 +32,13 @@ sealed class ApiEndpoint(val path: String) {
 
     data object Scenes : ApiEndpoint("/scenes/")
     data class Scene(val id: Int) : ApiEndpoint("/scenes/$id")
+    data class SceneLayout(val id: Int) : ApiEndpoint("/scenes/$id/layout")
     data class StartScene(val id: Int) : ApiEndpoint("/scenes/$id/start")
     data class SetCurrentScene(val id: Int) : ApiEndpoint("/scenes/$id/set_current")
     data class GetKeymapSuggestion(val id: Int) : ApiEndpoint("/scenes/$id/keymap_suggestions")
     data object StopCurrentScene : ApiEndpoint("/scenes/stop")
+
+    data object LayoutComponents : ApiEndpoint("/layout/components")
 
     data object Info : ApiEndpoint("/info")
     data object SystemStatus : ApiEndpoint("/system/status")

@@ -72,6 +72,30 @@ class EquilibriumApiHandlerTest {
     }
 
     @Test
+    fun putSendsTheBodyAndDecodesADifferentResponseType() = runTest {
+        val api = handler { json("""{"is_default":false,"layout":{"columns":5,"pages":[{"id":"p","rows":1}]}}""") }
+        val layout = Layout(columns = 5, pages = listOf(LayoutPage("p", 1)))
+
+        val response: LayoutResponse = api.put(ApiEndpoint.DeviceLayout(3), layout)
+
+        assertEquals(layout, response.layout)
+        assertEquals(HttpMethod.Put, recorded.single().method)
+        assertEquals("/devices/3/layout", recorded.single().url.encodedPath)
+        assertTrue("\"columns\":5" in (recorded.single().body as TextContent).text)
+    }
+
+    @Test
+    fun deleteAsDecodesTheResponseBody() = runTest {
+        val api = handler { json("""{"is_default":true,"layout":{"columns":5,"pages":[{"id":"p","rows":1}]}}""") }
+
+        val response = api.deleteAs<LayoutResponse>(ApiEndpoint.SceneLayout(2))
+
+        assertTrue(response.isDefault)
+        assertEquals(HttpMethod.Delete, recorded.single().method)
+        assertEquals("/scenes/2/layout", recorded.single().url.encodedPath)
+    }
+
+    @Test
     fun postWithoutBodyHitsSendEndpoint() = runTest {
         val api = handler { respond("", HttpStatusCode.NoContent) }
 
