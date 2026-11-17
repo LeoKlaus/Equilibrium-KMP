@@ -31,7 +31,7 @@ import kotlinx.serialization.json.Json
 /** Ported from `EquilibriumAPI/EquilibriumAPIHandler.swift`. */
 
 /** Mirrors Swift's `EquilibriumAPIError` plus a wrapper for a thrown [HttpValidationError]. */
-sealed class EquilibriumApiException(message: String?) : Exception(message) {
+sealed class EquilibriumApiException(message: String?, cause: Throwable? = null) : Exception(message, cause) {
 
     class InvalidHostAndPort(hostAndPort: String) :
         EquilibriumApiException("Invalid host/port: $hostAndPort")
@@ -41,6 +41,12 @@ sealed class EquilibriumApiException(message: String?) : Exception(message) {
 
     class UnexpectedServerResponse(val statusCode: Int, val response: String?) :
         EquilibriumApiException("Unexpected server response ($statusCode)" + (response?.let { ": $it" } ?: ""))
+
+    /**
+     * The request never got a response. Ktor's JS engine reports this (e.g. a CORS or connection
+     * failure) as a plain `Error`, which `catch (e: Exception)` doesn't see, so it's wrapped here.
+     */
+    class Network(cause: Error) : EquilibriumApiException("Network request failed: ${cause.message}", cause)
 
     /** The server returned a FastAPI 422 body. */
     class Validation(val error: HttpValidationError) :
@@ -161,7 +167,7 @@ class EquilibriumApiHandler(
      */
     @Throws(CancellationException::class, Exception::class)
     suspend fun openWebSocket(endpoint: ApiEndpoint): DefaultClientWebSocketSession =
-        client.webSocketSession { url("ws://$wsHost${endpoint.path}") }
+        reachable { client.webSocketSession { url("ws://$wsHost${endpoint.path}") } }
 
     /** Closes the underlying client. Do not call when a shared client was injected. */
     fun close() = client.close()
@@ -172,9 +178,11 @@ class EquilibriumApiHandler(
         method: HttpMethod,
         configure: HttpRequestBuilder.() -> Unit = {},
     ): HttpResponse {
-        val response = client.request(baseUrl + endpoint.path) {
-            this.method = method
-            configure()
+        val response = reachable {
+            client.request(baseUrl + endpoint.path) {
+                this.method = method
+                configure()
+            }
         }
         if (response.status.isSuccess()) return response
 
@@ -197,10 +205,16 @@ class EquilibriumApiHandler(
         ): ServerInfo {
             val http = client ?: defaultEquilibriumHttpClient()
             return try {
-                http.get("http://$host:$port${ApiEndpoint.Info.path}").body()
+                reachable { http.get("http://$host:$port${ApiEndpoint.Info.path}").body() }
             } finally {
                 if (client == null) http.close()
             }
         }
     }
+}
+
+private inline fun <T> reachable(request: () -> T): T = try {
+    request()
+} catch (e: Error) {
+    throw EquilibriumApiException.Network(e)
 }

@@ -96,6 +96,15 @@ class EquilibriumApiHandlerTest {
     }
 
     @Test
+    fun transportErrorsThatAreNotExceptionsBecomeNetworkExceptions() = runTest {
+        val api = handler { throw Error("Fail to fetch") }
+
+        val ex = assertFailsWith<EquilibriumApiException.Network> { api.getAs<List<Device>>(ApiEndpoint.Devices) }
+
+        assertEquals("Network request failed: Fail to fetch", ex.message)
+    }
+
+    @Test
     fun postWithoutBodyHitsSendEndpoint() = runTest {
         val api = handler { respond("", HttpStatusCode.NoContent) }
 
