@@ -1,27 +1,20 @@
 package me.wehrfritz.equilibrium.ui.devices
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -33,7 +26,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -42,12 +34,9 @@ import me.wehrfritz.equilibrium.api.Macro
 import me.wehrfritz.equilibrium.api.powerOffCommandId
 import me.wehrfritz.equilibrium.api.powerOnCommandId
 import me.wehrfritz.equilibrium.ui.LocalEquilibriumSession
+import me.wehrfritz.equilibrium.ui.layout.RemoteLayout
 
-/**
- * Ported (scaled back) from `Devices/DeviceDetailView.swift`. The paged control-pad
- * `TabView` arrives with the command port; for now this lists the device's commands
- * (tap to send) and macros, with the power and macros toolbar actions ported as-is.
- */
+/** Ported from `Devices/DeviceDetailView.swift`: the device's control layout, plus the power and macros toolbar. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DeviceDetailScreen(
@@ -109,6 +98,9 @@ fun DeviceDetailScreen(
                     }
                 },
                 actions = {
+                    IconButton(onClick = { onEdit(device) }) {
+                        Icon(Icons.Filled.Edit, contentDescription = "Edit device")
+                    }
                     if (macros.isNotEmpty()) {
                         IconButton(onClick = { macrosMenu = true }) {
                             Icon(Icons.Filled.Bolt, contentDescription = "Macros")
@@ -143,52 +135,14 @@ fun DeviceDetailScreen(
             )
         },
     ) { insets ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(insets),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            item { SectionHeader("Commands") }
-            if (commands.isEmpty()) {
-                item { Text("No commands", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            } else {
-                items(commands, key = { it.id ?: it.hashCode() }) { command ->
-                    TextButton(
-                        onClick = { command.id?.let(::sendCommand) },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) { Text(command.name, modifier = Modifier.fillMaxWidth()) }
-                }
-            }
-
-            if (macros.isNotEmpty()) {
-                item { HorizontalDivider(Modifier.padding(vertical = 8.dp)) }
-                item { SectionHeader("Macros") }
-                items(macros, key = { it.id ?: it.hashCode() }) { macro ->
-                    TextButton(onClick = { send(macro) }, modifier = Modifier.fillMaxWidth()) {
-                        Text(macro.name ?: "Unnamed Macro", modifier = Modifier.fillMaxWidth())
-                    }
-                }
-            }
-
-            item { HorizontalDivider(Modifier.padding(vertical = 8.dp)) }
-            item {
-                Text(
-                    "Remote control-pads for this device arrive with the command port.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            item { TextButton(onClick = { onEdit(device) }) { Text("Edit device") } }
+        initial.id?.let { id ->
+            RemoteLayout(
+                load = { session.deviceLayout(id) },
+                commands = commands.associateBy { it.id ?: -1 },
+                onCommand = ::sendCommand,
+                onError = onError,
+                modifier = Modifier.padding(insets),
+            )
         }
     }
-}
-
-@Composable
-private fun SectionHeader(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.titleSmall,
-        fontWeight = FontWeight.Bold,
-        modifier = Modifier.fillMaxWidth(),
-    )
 }

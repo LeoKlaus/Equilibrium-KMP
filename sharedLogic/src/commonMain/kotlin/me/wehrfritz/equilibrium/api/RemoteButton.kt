@@ -3,7 +3,7 @@ package me.wehrfritz.equilibrium.api
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-/** Ported from `EquilibriumAPI/Enums/RemoteButton.swift` (46 cases). */
+/** Ported from `EquilibriumAPI/Enums/RemoteButton.swift` (47 cases). */
 @Serializable
 enum class RemoteButton {
     @SerialName("power_toggle") POWER_TOGGLE,
@@ -18,6 +18,7 @@ enum class RemoteButton {
     @SerialName("direction_right") DIRECTION_RIGHT,
     @SerialName("select") SELECT,
     @SerialName("guide") GUIDE,
+    @SerialName("info") INFO,
     @SerialName("back") BACK,
     @SerialName("menu") MENU,
     @SerialName("home") HOME,

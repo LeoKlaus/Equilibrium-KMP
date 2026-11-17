@@ -46,7 +46,7 @@ val CommandGroupType.buttons: List<RemoteButton>
         CommandGroupType.NAVIGATION -> listOf(
             RemoteButton.DIRECTION_UP, RemoteButton.DIRECTION_DOWN, RemoteButton.DIRECTION_LEFT,
             RemoteButton.DIRECTION_RIGHT, RemoteButton.SELECT, RemoteButton.BACK, RemoteButton.MENU,
-            RemoteButton.EXIT, RemoteButton.GUIDE, RemoteButton.HOME,
+            RemoteButton.EXIT, RemoteButton.GUIDE, RemoteButton.INFO, RemoteButton.HOME,
         )
         CommandGroupType.TRANSPORT -> listOf(
             RemoteButton.PLAYPAUSE, RemoteButton.PLAY, RemoteButton.PAUSE, RemoteButton.STOP,
@@ -84,6 +84,7 @@ val RemoteButton.displayName: String
         RemoteButton.DIRECTION_RIGHT -> "Right"
         RemoteButton.SELECT -> "Select"
         RemoteButton.GUIDE -> "Guide"
+        RemoteButton.INFO -> "Info"
         RemoteButton.BACK -> "Back"
         RemoteButton.MENU -> "Menu"
         RemoteButton.HOME -> "Home"

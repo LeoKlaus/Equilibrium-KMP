@@ -4,6 +4,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import me.wehrfritz.equilibrium.api.BleDevice
 import me.wehrfritz.equilibrium.api.Command
 import me.wehrfritz.equilibrium.api.Device
+import me.wehrfritz.equilibrium.api.LayoutResponse
 import me.wehrfritz.equilibrium.api.Macro
 import me.wehrfritz.equilibrium.api.Scene
 import me.wehrfritz.equilibrium.api.ServerInfo
@@ -88,6 +89,10 @@ class EquilibriumSession(
     suspend fun loadDevices(): List<Device> = handler.getDevices()
 
     suspend fun device(id: Int): Device = handler.getDevice(id)
+
+    suspend fun deviceLayout(id: Int): LayoutResponse = handler.getDeviceLayout(id)
+
+    suspend fun sceneLayout(id: Int): LayoutResponse = handler.getSceneLayout(id)
 
     suspend fun createDevice(device: Device): Device = handler.createDevice(device)
 
