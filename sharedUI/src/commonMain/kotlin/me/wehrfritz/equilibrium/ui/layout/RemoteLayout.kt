@@ -127,6 +127,9 @@ private fun CellContent(cell: LayoutCell, actions: SlotActions, textSize: TextUn
         is LayoutComponent.Button -> SlotButton(component.slot, actions, textSize, modifier)
         is LayoutComponent.Rocker -> RockerView(component, actions, textSize, modifier)
         is LayoutComponent.Dpad -> DpadView(component, actions, textSize, modifier)
+        is LayoutComponent.Transport -> TransportView(component, cell.h, actions, textSize, modifier)
+        is LayoutComponent.Colors -> ColorsView(component, actions, modifier)
+        is LayoutComponent.Numpad -> NumpadView(component, actions, textSize, modifier)
         else -> OutlinedCard(modifier) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(component.type, style = MaterialTheme.typography.labelSmall)
