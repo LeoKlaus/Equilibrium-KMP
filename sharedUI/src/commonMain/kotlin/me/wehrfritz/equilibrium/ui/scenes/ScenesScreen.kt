@@ -1,7 +1,7 @@
 package me.wehrfritz.equilibrium.ui.scenes
 
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.combinedClickable
+import me.wehrfritz.equilibrium.ui.components.contextMenuClickable
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -242,7 +242,7 @@ private fun SceneRow(
         Box(
             Modifier
                 .fillMaxWidth()
-                .combinedClickable(onClick = onOpen, onLongClick = { menuOpen = true })
+                .contextMenuClickable(onClick = onOpen, onMenu = { menuOpen = true })
                 .padding(horizontal = 16.dp, vertical = 10.dp),
         ) {
             SceneListItem(scene = scene, status = status, onStart = onStart, onStop = onStop)

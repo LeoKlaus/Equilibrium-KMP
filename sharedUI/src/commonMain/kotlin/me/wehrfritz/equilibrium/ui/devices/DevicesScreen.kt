@@ -1,7 +1,7 @@
 package me.wehrfritz.equilibrium.ui.devices
 
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.combinedClickable
+import me.wehrfritz.equilibrium.ui.components.contextMenuClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
@@ -240,7 +240,7 @@ private fun DeviceRow(
         Box(
             Modifier
                 .fillMaxWidth()
-                .combinedClickable(onClick = onOpen, onLongClick = { menuOpen = true })
+                .contextMenuClickable(onClick = onOpen, onMenu = { menuOpen = true })
                 .padding(horizontal = 16.dp, vertical = 10.dp),
         ) {
             DeviceListItem(device)
