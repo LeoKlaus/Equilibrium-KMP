@@ -10,6 +10,9 @@ import androidx.compose.material.icons.filled.DeveloperBoard
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ShortNavigationBar
 import androidx.compose.material3.ShortNavigationBarItem
@@ -35,6 +38,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.wehrfritz.equilibrium.ui.components.CurrentSceneBar
 import me.wehrfritz.equilibrium.ui.devices.DevicesScreen
+import me.wehrfritz.equilibrium.ui.scenes.SceneDetailScreen
 import me.wehrfritz.equilibrium.ui.scenes.ScenesScreen
 import me.wehrfritz.equilibrium.ui.settings.SettingsScreen
 
@@ -48,13 +52,14 @@ private enum class Tab(val label: String, val icon: ImageVector) {
  * Ported from `ContentView.swift`: the Scenes / Devices / Settings tabs, the
  * current-scene bar, and the status-websocket lifecycle.
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun MainScreen() {
     val session = LocalEquilibriumSession.current
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     var tab by rememberSaveable { mutableStateOf(Tab.Scenes) }
+    var sceneSheet by remember { mutableStateOf(false) }
 
     fun toast(message: String) {
         scope.launch { snackbar.showSnackbar(message) }
@@ -90,7 +95,7 @@ fun MainScreen() {
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
             Column {
-                CurrentSceneBar(onError = ::toast)
+                CurrentSceneBar(onOpen = { sceneSheet = true }, onError = ::toast)
                 ShortNavigationBar {
                     Tab.entries.forEach { entry ->
                         ShortNavigationBarItem(
@@ -104,6 +109,12 @@ fun MainScreen() {
             }
         },
     ) { insets ->
+        val currentScene = session.currentSceneStatus.collectAsState().value?.currentScene
+        if (sceneSheet && currentScene != null) {
+            ModalBottomSheet(onDismissRequest = { sceneSheet = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+                SceneDetailScreen(initial = currentScene, onBack = { sceneSheet = false }, onEdit = null, onError = ::toast)
+            }
+        }
         Box(Modifier.fillMaxSize().padding(insets)) {
             when (tab) {
                 Tab.Scenes -> ScenesScreen(onError = ::toast)

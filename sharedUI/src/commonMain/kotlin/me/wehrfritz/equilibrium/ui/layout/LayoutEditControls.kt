@@ -40,13 +40,15 @@ import me.wehrfritz.equilibrium.hub.LayoutEditor
 
 /** The pencil in a detail screen's toolbar: edit the layout, or the device's or scene's own details. */
 @Composable
-fun LayoutEditMenu(detailsLabel: String, onEditLayout: () -> Unit, onEditDetails: () -> Unit) {
+fun LayoutEditMenu(detailsLabel: String, onEditLayout: () -> Unit, onEditDetails: (() -> Unit)?) {
     var open by remember { mutableStateOf(false) }
 
     IconButton(onClick = { open = true }) { Icon(Icons.Filled.Edit, contentDescription = "Edit") }
     DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
         DropdownMenuItem(text = { Text("Edit layout") }, onClick = { open = false; onEditLayout() })
-        DropdownMenuItem(text = { Text(detailsLabel) }, onClick = { open = false; onEditDetails() })
+        if (onEditDetails != null) {
+            DropdownMenuItem(text = { Text(detailsLabel) }, onClick = { open = false; onEditDetails() })
+        }
     }
 }
 

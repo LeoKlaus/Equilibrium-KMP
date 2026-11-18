@@ -49,7 +49,7 @@ import me.wehrfritz.equilibrium.ui.layout.RemoteLayout
 fun SceneDetailScreen(
     initial: Scene,
     onBack: () -> Unit,
-    onEdit: (Scene) -> Unit,
+    onEdit: ((Scene) -> Unit)?,
     onError: (String) -> Unit,
 ) {
     val session = LocalEquilibriumSession.current
@@ -95,7 +95,7 @@ fun SceneDetailScreen(
         run({ session.sendMacro(id) }, "Couldn't run macro")
     }
 
-    val isCurrent = status?.currentScene == scene
+    val isCurrent = status?.currentScene?.id == scene.id
     val transitioning =
         status?.sceneStatus == SceneStatus.STARTING || status?.sceneStatus == SceneStatus.STOPPING
     val macros = scene.macros ?: emptyList()
@@ -135,7 +135,7 @@ fun SceneDetailScreen(
                         LayoutEditMenu(
                             detailsLabel = "Edit scene",
                             onEditLayout = { run({ editor.startEditing() }, "Couldn't start editing") },
-                            onEditDetails = { onEdit(scene) },
+                            onEditDetails = onEdit?.let { edit -> { edit(scene) } },
                         )
                         if (macros.isNotEmpty()) {
                             IconButton(onClick = { macrosMenu = true }) {

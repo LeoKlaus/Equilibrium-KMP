@@ -32,10 +32,10 @@ import me.wehrfritz.equilibrium.ui.LocalEquilibriumSession
 /**
  * Ported from `SubViews/CurrentSceneQuickSettings.swift`. Renders nothing when no
  * scene is active; otherwise a compact bar with the scene name and a stop control
- * (or a progress row while starting/stopping).
+ * (or a progress row while starting/stopping). Tapping the bar calls [onOpen].
  */
 @Composable
-fun CurrentSceneBar(onError: (String) -> Unit) {
+fun CurrentSceneBar(onOpen: () -> Unit, onError: (String) -> Unit) {
     val session = LocalEquilibriumSession.current
     val scope = rememberCoroutineScope()
     val status by session.currentSceneStatus.collectAsState()
@@ -54,7 +54,7 @@ fun CurrentSceneBar(onError: (String) -> Unit) {
         }
     }
 
-    Surface(tonalElevation = 3.dp) {
+    Surface(onClick = onOpen, tonalElevation = 3.dp) {
         HorizontalDivider()
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp),
