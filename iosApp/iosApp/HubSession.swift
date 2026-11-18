@@ -170,6 +170,12 @@ final class HubSession {
 
     func deleteCommand(_ id: Int32) async throws { try await handler.deleteCommand(id: id) }
 
+    // MARK: - Layouts
+
+    func deviceLayout(_ id: Int32) -> LayoutModel { LayoutModel(editor: handler.deviceLayoutEditor(id: id)) }
+
+    func sceneLayout(_ id: Int32) -> LayoutModel { LayoutModel(editor: handler.sceneLayoutEditor(id: id)) }
+
     /// Whether the status websocket currently reports [device] as powered.
     func isPowered(_ device: Device) -> Bool {
         guard let id = device.id else { return false }
