@@ -23,7 +23,13 @@ struct RemoteLayoutView: View {
     var body: some View {
         Group {
             if let layout = model?.layout {
-                pages(layout).allowsHitTesting(model?.isEditing != true)
+                VStack(spacing: 0) {
+                    pages(layout).allowsHitTesting(model?.isEditing != true)
+                    if let model, model.isEditing, let current = layout.pages[safe: page] ?? layout.pages.last {
+                        Divider()
+                        LayoutEditPanel(model: model, page: current, pageIndex: min(page, layout.pages.count - 1), pageCount: layout.pages.count)
+                    }
+                }
             } else {
                 ProgressView()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -131,4 +137,8 @@ private struct PageDots: View {
         }
         .padding(.bottom, 4)
     }
+}
+
+private extension Array {
+    subscript(safe index: Int) -> Element? { indices.contains(index) ? self[index] : nil }
 }

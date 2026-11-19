@@ -36,6 +36,18 @@ final class LayoutModel {
     func reset() async throws { try await editor.reset() }
     func cancel() { editor.cancel() }
 
+    func setColumns(_ page: LayoutPage, _ columns: Int) { editor.setColumns(pageId: page.id, columns: Int32(columns)) }
+    func setRows(_ page: LayoutPage, _ rows: Int) { editor.setRows(pageId: page.id, rows: Int32(rows)) }
+    func addComponent(_ page: LayoutPage, type: String) -> Bool { editor.addComponent(pageId: page.id, type: type) }
+    func removeSelected() { editor.removeSelected() }
+    func canResizeSelected(_ dw: Int, _ dh: Int) -> Bool { editor.canResizeSelected(dw: Int32(dw), dh: Int32(dh)) }
+    func resizeSelected(_ dw: Int, _ dh: Int) { editor.resizeSelected(dw: Int32(dw), dh: Int32(dh)) }
+
+    /// The selected component, if it is still in the layout.
+    var selectedCell: LayoutCell? {
+        layout?.pages.lazy.flatMap { $0.cells }.first { $0.id == selected }
+    }
+
     /// Mirrors the editor's flows until the calling task is cancelled.
     func observe() async {
         async let saved: Void = mirror(editor.saved) { self.saved = $0 }
