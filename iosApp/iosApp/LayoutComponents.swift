@@ -58,45 +58,45 @@ struct DpadView: View {
     let dpad: LayoutComponent.Dpad
     let actions: SlotActions
 
-    var body: some View {
-        GeometryReader { geometry in
-            let side = min(geometry.size.width, geometry.size.height)
-            let arrow = side * 0.2
-            let corner = side * 0.22
+    @State private var side: CGFloat = 0
 
-            ZStack {
-                Circle()
-                    .fill(self.colorScheme == .light ? .quinary : .quaternary)
-                    .frame(width: side * 0.8, height: side * 0.8)
-                arrowButton(dpad.up, "arrowtriangle.up.fill", size: arrow)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                    .padding(side * 0.075)
-                arrowButton(dpad.down, "arrowtriangle.down.fill", size: arrow)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-                    .padding(side * 0.075)
-                arrowButton(dpad.left, "arrowtriangle.left.fill", size: arrow)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-                    .padding(side * 0.075)
-                arrowButton(dpad.right, "arrowtriangle.right.fill", size: arrow)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
-                    .padding(side * 0.075)
-                if let select = dpad.select {
-                    SlotControl(slot: select, actions: actions) {
-                        SlotText(text: actions.label(select), lineLimit: 1)
-                            .foregroundStyle(.tint)
-                            .frame(width: side * 0.32, height: side * 0.32)
-                            .background(Circle().fill(.quinary))
-                    }
-                    .buttonStyle(.plain)
+    var body: some View {
+        let arrow = side * 0.2
+        let corner = side * 0.22
+
+        ZStack {
+            Circle()
+                .fill(self.colorScheme == .light ? .quinary : .quaternary)
+                .frame(width: side * 0.8, height: side * 0.8)
+            arrowButton(dpad.up, "arrowtriangle.up.fill", size: arrow)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .padding(side * 0.075)
+            arrowButton(dpad.down, "arrowtriangle.down.fill", size: arrow)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                .padding(side * 0.075)
+            arrowButton(dpad.left, "arrowtriangle.left.fill", size: arrow)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                .padding(side * 0.075)
+            arrowButton(dpad.right, "arrowtriangle.right.fill", size: arrow)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+                .padding(side * 0.075)
+            if let select = dpad.select {
+                SlotControl(slot: select, actions: actions) {
+                    SlotText(text: actions.label(select), lineLimit: 1)
+                        .foregroundStyle(.tint)
+                        .frame(width: side * 0.32, height: side * 0.32)
+                        .background(Circle().fill(.quinary))
                 }
-                cornerButton(dpad.topLeft, size: corner, alignment: .topLeading)
-                cornerButton(dpad.topRight, size: corner, alignment: .topTrailing)
-                cornerButton(dpad.bottomLeft, size: corner, alignment: .bottomLeading)
-                cornerButton(dpad.bottomRight, size: corner, alignment: .bottomTrailing)
+                .buttonStyle(.plain)
             }
-            .frame(width: side, height: side)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            cornerButton(dpad.topLeft, size: corner, alignment: .topLeading)
+            cornerButton(dpad.topRight, size: corner, alignment: .topTrailing)
+            cornerButton(dpad.bottomLeft, size: corner, alignment: .bottomLeading)
+            cornerButton(dpad.bottomRight, size: corner, alignment: .bottomTrailing)
         }
+        .aspectRatio(1, contentMode: .fit)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { side = $0 }
     }
 
     @ViewBuilder

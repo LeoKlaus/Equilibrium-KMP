@@ -101,31 +101,60 @@ private struct PageGrid: View {
     let actions: SlotActions
 
     var body: some View {
-        GeometryReader { geometry in
-            let columns = CGFloat(page.columns)
-            let rows = CGFloat(page.rows)
-            let available = CGSize(width: geometry.size.width - gridPadding * 2, height: geometry.size.height - gridPadding * 2)
-            let cellSize = max(0, min(
-                (available.width - gridGap * (columns - 1)) / columns,
-                (available.height - gridGap * (rows - 1)) / rows,
-                maxCellSize
-            ))
-            let step = cellSize + gridGap
-
-            ZStack(alignment: .topLeading) {
-                ForEach(page.cells, id: \.id) { cell in
-                    LayoutCellView(cell: cell, actions: actions)
-                        .frame(width: span(cellSize, Int(cell.w)), height: span(cellSize, Int(cell.h)))
-                        .offset(x: step * CGFloat(cell.x), y: step * CGFloat(cell.y))
-                }
+        CellGrid(columns: Int(page.columns), rows: Int(page.rows)) {
+            ForEach(page.cells, id: \.id) { cell in
+                LayoutCellView(cell: cell, actions: actions)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .layoutValue(key: CellFrame.self, value: CellFrame(x: Int(cell.x), y: Int(cell.y), w: Int(cell.w), h: Int(cell.h)))
             }
-            .frame(width: span(cellSize, Int(page.columns)), height: span(cellSize, Int(page.rows)), alignment: .topLeading)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// Where a cell sits on its page's grid, in grid units.
+private struct CellFrame: LayoutValueKey {
+    var x = 0, y = 0, w = 1, h = 1
+    static let defaultValue = CellFrame()
+}
+
+/// Square cells as large as fit in the proposal (up to `maxCellSize`), with the grid itself
+/// sized to its cells so the parent centers it.
+private struct CellGrid: SwiftUI.Layout {
+
+    let columns: Int
+    let rows: Int
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let available = proposal.replacingUnspecifiedDimensions(by: CGSize(width: maxCellSize * CGFloat(columns), height: maxCellSize * CGFloat(rows)))
+        let cell = min(
+            cellSize(fitting: CGSize(width: available.width - gridPadding * 2, height: available.height - gridPadding * 2)),
+            maxCellSize
+        )
+        return CGSize(width: span(cell, columns), height: span(cell, rows))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let cell = cellSize(fitting: bounds.size)
+        for subview in subviews {
+            let frame = subview[CellFrame.self]
+            subview.place(
+                at: CGPoint(x: bounds.minX + (cell + gridGap) * CGFloat(frame.x), y: bounds.minY + (cell + gridGap) * CGFloat(frame.y)),
+                anchor: .topLeading,
+                proposal: ProposedViewSize(width: span(cell, frame.w), height: span(cell, frame.h))
+            )
         }
     }
 
-    private func span(_ cellSize: CGFloat, _ count: Int) -> CGFloat {
-        cellSize * CGFloat(count) + gridGap * CGFloat(count - 1)
+    private func cellSize(fitting size: CGSize) -> CGFloat {
+        max(0, min(
+            (size.width - gridGap * CGFloat(columns - 1)) / CGFloat(columns),
+            (size.height - gridGap * CGFloat(rows - 1)) / CGFloat(rows)
+        ))
+    }
+
+    private func span(_ cell: CGFloat, _ count: Int) -> CGFloat {
+        cell * CGFloat(count) + gridGap * CGFloat(count - 1)
     }
 }
 
