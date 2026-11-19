@@ -2,7 +2,6 @@ import SharedLogic
 import SwiftUI
 
 private let componentGap: CGFloat = 6
-private let fill = Color.secondary.opacity(0.18)
 
 /// Renders one layout cell's component. Ported from the Compose `CellContent`.
 struct LayoutCellView: View {
@@ -53,6 +52,8 @@ private struct ButtonGrid<Item, Content: View>: View {
 }
 
 struct DpadView: View {
+    
+    @Environment(\.colorScheme) var colorScheme
 
     let dpad: LayoutComponent.Dpad
     let actions: SlotActions
@@ -64,7 +65,9 @@ struct DpadView: View {
             let corner = side * 0.22
 
             ZStack {
-                Circle().fill(fill).frame(width: side * 0.8, height: side * 0.8)
+                Circle()
+                    .fill(self.colorScheme == .light ? .quinary : .quaternary)
+                    .frame(width: side * 0.8, height: side * 0.8)
                 arrowButton(dpad.up, "arrowtriangle.up.fill", size: arrow)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     .padding(side * 0.075)
@@ -80,8 +83,9 @@ struct DpadView: View {
                 if let select = dpad.select {
                     SlotControl(slot: select, actions: actions) {
                         SlotText(text: actions.label(select), lineLimit: 1)
+                            .foregroundStyle(.tint)
                             .frame(width: side * 0.32, height: side * 0.32)
-                            .background(Circle().fill(Color.accentColor.opacity(0.3)))
+                            .background(Circle().fill(.quinary))
                     }
                     .buttonStyle(.plain)
                 }
@@ -101,7 +105,7 @@ struct DpadView: View {
             SlotControl(slot: slot, actions: actions) {
                 Image(systemName: symbol)
                     .font(.system(size: size * 0.7))
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(.tint.opacity(0.75))
             }
             .buttonStyle(.plain)
             .frame(width: size * 1.6, height: size * 1.6)
@@ -119,6 +123,8 @@ struct DpadView: View {
 }
 
 struct RockerView: View {
+    
+    @Environment(\.colorScheme) var colorScheme
 
     let rocker: LayoutComponent.Rocker
     let actions: SlotActions
@@ -131,13 +137,15 @@ struct RockerView: View {
             }
             segment(rocker.minus) { Image(systemName: "minus") }
         }
-        .background(Capsule().fill(fill))
+        .background(Capsule().fill(self.colorScheme == .light ? .quinary : .quaternary))
     }
 
     @ViewBuilder
     private func segment<Content: View>(_ slot: Slot?, @ViewBuilder content: @escaping () -> Content) -> some View {
         if let slot {
-            SlotControl(slot: slot, actions: actions, label: content).buttonStyle(.plain)
+            SlotControl(slot: slot, actions: actions, label: content)
+                .foregroundStyle(.tint)
+                .buttonStyle(.plain)
         } else {
             Color.clear
         }

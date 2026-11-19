@@ -2,9 +2,8 @@ import SharedLogic
 import SwiftUI
 import EasyErrorHandling
 
-/// Ported (scaled back) from `Devices/DeviceDetailView.swift`. The paged control-pad
-/// `TabView` arrives with the command port; for now this lists the device's commands
-/// (tap to send) and macros. The power toggle, macros menu and refresh are ported as-is.
+/// Ported from `Devices/DeviceDetailView.swift`: the device's control layout, plus the
+/// power toggle, macros menu and refresh.
 struct DeviceDetailView: View {
 
     @Environment(HubSession.self) private var session
@@ -50,36 +49,11 @@ struct DeviceDetailView: View {
     }
 
     private var content: some View {
-        List {
-            Section("Commands") {
-                let commands = device.commands ?? []
-                if commands.isEmpty {
-                    Text("No commands").foregroundStyle(.secondary)
-                } else {
-                    ForEach(commands, id: \.self) { command in
-                        Button(command.name) {
-                            if let id = command.id { sendCommand(id.int32Value) }
-                        }
-                    }
-                }
-            }
-            let macros = device.macros ?? []
-            if !macros.isEmpty {
-                Section("Macros") {
-                    ForEach(macros, id: \.self) { macro in
-                        Button(macro.name ?? "Unnamed Macro") { sendMacro(macro) }
-                    }
-                }
-            }
-            Section {
-                NavigationLink(destination: CreateDeviceView(device: device)) {
-                    Label("Edit device", systemImage: "pencil")
-                }
-                Text("Remote control-pads for this device arrive with the command port.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-        }
+        RemoteLayoutView(
+            makeModel: { session.deviceLayout(device.id?.int32Value ?? 0) },
+            commands: device.commands ?? [],
+            onCommand: sendCommand
+        )
     }
 
     var body: some View {
@@ -100,6 +74,13 @@ struct DeviceDetailView: View {
                             Label("Macros", systemImage: "command")
                         }
                     }
+                }
+
+                ToolbarItem(placement: .primaryAction) {
+                    NavigationLink(destination: CreateDeviceView(device: device)) {
+                        Image(systemName: "pencil")
+                    }
+                    .accessibilityLabel("Edit device")
                 }
 
                 ToolbarItem(placement: .primaryAction) {

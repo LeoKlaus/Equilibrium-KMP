@@ -2,11 +2,8 @@ import SharedLogic
 import SwiftUI
 import EasyErrorHandling
 
-/// Ported from `Scenes/SceneDetailView.swift`. The original hosts a paged `TabView`
-/// of remote control-pads (`CommonControlsView` / `NumberControlGroup` /
-/// `OtherControlGroup`); those come with the remote/command port, so for now this
-/// shows the scene's devices and macros. The `.task` refresh and the start/stop +
-/// macros toolbar are ported as-is.
+/// Ported from `Scenes/SceneDetailView.swift`: the scene's control layout, plus the
+/// start/stop and macros toolbar and the refresh.
 struct SceneDetailView: View {
 
     @Environment(HubSession.self) private var session
@@ -51,6 +48,16 @@ struct SceneDetailView: View {
         }
     }
 
+    private func sendCommand(_ id: Int32) {
+        Task {
+            do {
+                try await session.sendCommand(id)
+            } catch {
+                errorHandler.handle(error, while: "sending command")
+            }
+        }
+    }
+
     private func sendMacro(_ macro: Macro) {
         guard let id = macro.id else {
             errorHandler.handle("\(macro.name ?? "Macro") has no id", while: "executing macro")
@@ -66,40 +73,11 @@ struct SceneDetailView: View {
     }
 
     private var content: some View {
-        List {
-            Section("Devices") {
-                let devices = scene.devices ?? []
-                if devices.isEmpty {
-                    Text("No devices").foregroundStyle(.secondary)
-                } else {
-                    ForEach(devices, id: \.self) { device in
-                        VStack(alignment: .leading) {
-                            Text(device.name)
-                            if let subtitle = [device.manufacturer, device.model].compactMap({ $0 }).joined(separator: " ").nilIfEmpty {
-                                Text(subtitle).font(.caption).foregroundStyle(.secondary)
-                            }
-                        }
-                    }
-                }
-            }
-
-            let macros = scene.macros ?? []
-            if !macros.isEmpty {
-                Section("Macros") {
-                    ForEach(macros, id: \.self) { macro in
-                        Button(macro.name ?? "Unnamed Macro") {
-                            sendMacro(macro)
-                        }
-                    }
-                }
-            }
-
-            Section {
-                Text("Remote control-pads for this scene are coming with the command port.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-        }
+        RemoteLayoutView(
+            makeModel: { session.sceneLayout(scene.id?.int32Value ?? 0) },
+            commands: (scene.devices ?? []).flatMap { $0.commands ?? [] },
+            onCommand: sendCommand
+        )
     }
 
     var body: some View {
@@ -144,8 +122,4 @@ struct SceneDetailView: View {
                 }
             }
     }
-}
-
-private extension String {
-    var nilIfEmpty: String? { isEmpty ? nil : self }
 }

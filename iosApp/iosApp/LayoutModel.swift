@@ -11,7 +11,7 @@ final class LayoutModel {
     let editor: LayoutEditor
 
     private(set) var saved: LayoutResponse?
-    private(set) var draft: Layout?
+    private(set) var draft: SharedLogic.Layout?
     private(set) var selected: String?
     private(set) var catalog: LayoutCatalog?
 
@@ -24,7 +24,7 @@ final class LayoutModel {
     }
 
     /// What to render: the draft while editing, otherwise the saved layout.
-    var layout: Layout? { draft ?? saved?.layout }
+    var layout: SharedLogic.Layout? { draft ?? saved?.layout }
 
     var isEditing: Bool { draft != nil }
 

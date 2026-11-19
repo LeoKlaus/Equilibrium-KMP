@@ -77,7 +77,7 @@ struct SlotText: View {
         Text(text)
             .font(.footnote.weight(.medium))
             .lineLimit(lineLimit)
-            .minimumScaleFactor(0.7)
+            .minimumScaleFactor(0.5)
             .multilineTextAlignment(.center)
     }
 }
