@@ -55,30 +55,43 @@ struct RemoteLayoutView: View {
 
 private struct PagedLayout: View {
 
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
     let layout: SharedLogic.Layout
     let actions: SlotActions
     @Binding var page: Int
 
     var body: some View {
         let count = layout.pages.count
+        let perScreen = sizeClass == .regular && count > 1 ? 2 : 1
         let current = min(page, max(count - 1, 0))
+        let spreads = stride(from: 0, to: count, by: perScreen).map { Array(layout.pages[$0..<min($0 + perScreen, count)]) }
+        let spread = Binding(get: { current / perScreen }, set: { page = $0 * perScreen })
 
         VStack(spacing: 0) {
             #if os(iOS)
-            TabView(selection: $page) {
-                ForEach(Array(layout.pages.enumerated()), id: \.offset) { index, layoutPage in
-                    PageGrid(page: layoutPage, actions: actions).tag(index)
+            TabView(selection: spread) {
+                ForEach(spreads.indices, id: \.self) { index in
+                    spreadView(spreads[index], perScreen: perScreen).tag(index)
                 }
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
             #else
-            PageGrid(page: layout.pages[current], actions: actions)
+            spreadView(spreads[spread.wrappedValue], perScreen: perScreen)
             #endif
-            if count > 1 {
-                PageDots(count: count, current: current) { page = $0 }
+            if spreads.count > 1 {
+                PageDots(count: spreads.count, current: spread.wrappedValue) { spread.wrappedValue = $0 }
             }
         }
         .environment(\.layoutDirection, .leftToRight)
+    }
+
+    /// An odd last page keeps its half-width slot, so cells match the other spreads.
+    private func spreadView(_ pages: [LayoutPage], perScreen: Int) -> some View {
+        HStack(spacing: 0) {
+            ForEach(pages, id: \.id) { PageGrid(page: $0, actions: actions) }
+            ForEach(0..<perScreen - pages.count, id: \.self) { _ in Color.clear }
+        }
     }
 }
 
