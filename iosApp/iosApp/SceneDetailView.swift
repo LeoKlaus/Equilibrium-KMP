@@ -9,6 +9,7 @@ struct SceneDetailView: View {
     @Environment(HubSession.self) private var session
     @EnvironmentObject private var errorHandler: ErrorHandler
 
+    @State private var layout: LayoutModel?
     @State var scene: SharedLogic.Scene
 
     @Sendable
@@ -72,8 +73,11 @@ struct SceneDetailView: View {
         }
     }
 
+    private var editing: Bool { layout?.isEditing == true }
+
     private var content: some View {
         RemoteLayoutView(
+            model: $layout,
             makeModel: { session.sceneLayout(scene.id?.int32Value ?? 0) },
             commands: (scene.devices ?? []).flatMap { $0.commands ?? [] },
             onCommand: sendCommand
@@ -83,12 +87,12 @@ struct SceneDetailView: View {
     var body: some View {
         content
             .task(getScene)
-            .navigationTitle(scene.name ?? "")
+            .layoutEditing(layout, title: scene.name ?? "", detailsLabel: "Edit scene") { CreateSceneView(scene: scene) }
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
-                if !(scene.macros?.isEmpty ?? true) {
+                if !editing && !(scene.macros?.isEmpty ?? true) {
                     ToolbarItem(placement: .primaryAction) {
                         Menu {
                             ForEach(scene.macros ?? [], id: \.self) { macro in
@@ -102,22 +106,24 @@ struct SceneDetailView: View {
                     }
                 }
 
-                ToolbarItem(placement: .primaryAction) {
-                    if session.currentSceneStatus?.sceneStatus == .starting
-                        || session.currentSceneStatus?.sceneStatus == .stopping {
-                        ProgressView()
-                    } else if session.currentSceneStatus?.currentScene == scene {
-                        Button(role: .destructive, action: stopScene) {
-                            Image(systemName: "power.circle.fill")
-                                .foregroundStyle(.red)
+                if !editing {
+                    ToolbarItem(placement: .primaryAction) {
+                        if session.currentSceneStatus?.sceneStatus == .starting
+                            || session.currentSceneStatus?.sceneStatus == .stopping {
+                            ProgressView()
+                        } else if session.currentSceneStatus?.currentScene == scene {
+                            Button(role: .destructive, action: stopScene) {
+                                Image(systemName: "power.circle.fill")
+                                    .foregroundStyle(.red)
+                            }
+                            .accessibilityHint(Text("Stop \(scene.name ?? "scene")"))
+                        } else {
+                            Button(action: startScene) {
+                                Image(systemName: "power.circle")
+                                    .foregroundStyle(.green)
+                            }
+                            .accessibilityHint(Text("Start \(scene.name ?? "scene")"))
                         }
-                        .accessibilityHint(Text("Stop \(scene.name ?? "scene")"))
-                    } else {
-                        Button(action: startScene) {
-                            Image(systemName: "power.circle")
-                                .foregroundStyle(.green)
-                        }
-                        .accessibilityHint(Text("Start \(scene.name ?? "scene")"))
                     }
                 }
             }

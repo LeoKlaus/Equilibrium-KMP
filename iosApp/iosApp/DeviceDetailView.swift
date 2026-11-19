@@ -9,6 +9,7 @@ struct DeviceDetailView: View {
     @Environment(HubSession.self) private var session
     @EnvironmentObject private var errorHandler: ErrorHandler
 
+    @State private var layout: LayoutModel?
     @State var device: Device
 
     @Sendable
@@ -48,8 +49,11 @@ struct DeviceDetailView: View {
         }
     }
 
+    private var editing: Bool { layout?.isEditing == true }
+
     private var content: some View {
         RemoteLayoutView(
+            model: $layout,
             makeModel: { session.deviceLayout(device.id?.int32Value ?? 0) },
             commands: device.commands ?? [],
             onCommand: sendCommand
@@ -59,12 +63,12 @@ struct DeviceDetailView: View {
     var body: some View {
         content
             .task(getDevice)
-            .navigationTitle(device.name)
+            .layoutEditing(layout, title: device.name, detailsLabel: "Edit device") { CreateDeviceView(device: device) }
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
-                if !(device.macros?.isEmpty ?? true) {
+                if !editing && !(device.macros?.isEmpty ?? true) {
                     ToolbarItem(placement: .primaryAction) {
                         Menu {
                             ForEach(device.macros ?? [], id: \.self) { macro in
@@ -76,24 +80,19 @@ struct DeviceDetailView: View {
                     }
                 }
 
-                ToolbarItem(placement: .primaryAction) {
-                    NavigationLink(destination: CreateDeviceView(device: device)) {
-                        Image(systemName: "pencil")
-                    }
-                    .accessibilityLabel("Edit device")
-                }
-
-                ToolbarItem(placement: .primaryAction) {
-                    if session.isPowered(device), let id = device.powerOffId {
-                        Button(role: .destructive) { sendCommand(id) } label: {
-                            Image(systemName: "power.circle.fill").foregroundStyle(.red)
+                if !editing {
+                    ToolbarItem(placement: .primaryAction) {
+                        if session.isPowered(device), let id = device.powerOffId {
+                            Button(role: .destructive) { sendCommand(id) } label: {
+                                Image(systemName: "power.circle.fill").foregroundStyle(.red)
+                            }
+                            .accessibilityHint(Text("Turn \(device.name) off"))
+                        } else if let id = device.powerOnId {
+                            Button { sendCommand(id) } label: {
+                                Image(systemName: "power.circle").foregroundStyle(.green)
+                            }
+                            .accessibilityHint(Text("Turn \(device.name) on"))
                         }
-                        .accessibilityHint(Text("Turn \(device.name) off"))
-                    } else if let id = device.powerOnId {
-                        Button { sendCommand(id) } label: {
-                            Image(systemName: "power.circle").foregroundStyle(.green)
-                        }
-                        .accessibilityHint(Text("Turn \(device.name) on"))
                     }
                 }
             }

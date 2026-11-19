@@ -3,7 +3,6 @@ import SharedLogic
 
 /// SwiftUI-facing view of a shared `LayoutEditor`: mirrors its flows into `@Observable`
 /// properties (like `HubSession` does for the hub) so views re-render on changes.
-/// Edit actions are added with the SwiftUI edit mode.
 @MainActor
 @Observable
 final class LayoutModel {
@@ -28,7 +27,14 @@ final class LayoutModel {
 
     var isEditing: Bool { draft != nil }
 
+    /// Whether the saved layout is the hub's generated one, so there is nothing to reset.
+    var isDefault: Bool { saved?.isDefault ?? true }
+
     func load() async throws { try await editor.load() }
+    func startEditing() async throws { try await editor.startEditing() }
+    func save() async throws { try await editor.save() }
+    func reset() async throws { try await editor.reset() }
+    func cancel() { editor.cancel() }
 
     /// Mirrors the editor's flows until the calling task is cancelled.
     func observe() async {

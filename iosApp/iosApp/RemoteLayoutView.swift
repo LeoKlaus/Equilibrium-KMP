@@ -6,24 +6,24 @@ private let gridGap: CGFloat = 8
 private let gridPadding: CGFloat = 16
 private let maxCellSize: CGFloat = 80
 
-/// A device's or scene's control layout as swipeable pages. Ported from the Compose `RemoteLayout`;
-/// editing arrives with the SwiftUI edit mode.
+/// A device's or scene's control layout as swipeable pages. Ported from the Compose `RemoteLayout`.
+/// The model is owned by the detail screen, which needs it for the edit toolbar.
 struct RemoteLayoutView: View {
 
     @EnvironmentObject private var errorHandler: ErrorHandler
 
     /// Creates the model on first appearance, when the session is available.
+    @Binding var model: LayoutModel?
     let makeModel: @MainActor () -> LayoutModel
     let commands: [Command]
     let onCommand: (Int32) -> Void
 
-    @State private var model: LayoutModel?
     @State private var page = 0
 
     var body: some View {
         Group {
             if let layout = model?.layout {
-                pages(layout)
+                pages(layout).allowsHitTesting(model?.isEditing != true)
             } else {
                 ProgressView()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
