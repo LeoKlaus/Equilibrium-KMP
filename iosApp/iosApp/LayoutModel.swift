@@ -39,6 +39,7 @@ final class LayoutModel {
     func setColumns(_ page: LayoutPage, _ columns: Int) { edit { $0.setColumns(pageId: page.id, columns: Int32(columns)) } }
     func setRows(_ page: LayoutPage, _ rows: Int) { edit { $0.setRows(pageId: page.id, rows: Int32(rows)) } }
     func addComponent(_ page: LayoutPage, type: String) -> Bool { edit { $0.addComponent(pageId: page.id, type: type) } }
+    func setSlot(_ cellId: String, _ key: String, _ slot: Slot?) { edit { $0.setSlot(cellId: cellId, key: key, slot: slot) } }
     func removeSelected() { edit { $0.removeSelected() } }
     func resizeSelected(_ dw: Int, _ dh: Int) { edit { $0.resizeSelected(dw: Int32(dw), dh: Int32(dh)) } }
     func select(_ cellId: String?) { edit { $0.select(cellId: cellId) } }

@@ -15,10 +15,11 @@ struct RemoteLayoutView: View {
     /// Creates the model on first appearance, when the session is available.
     @Binding var model: LayoutModel?
     let makeModel: @MainActor () -> LayoutModel
-    let commands: [Command]
+    let commandGroups: [CommandGroup]
     let onCommand: (Int32) -> Void
 
     @State private var page = 0
+    @State private var editedSlot: EditedSlot?
 
     var body: some View {
         Group {
@@ -35,6 +36,11 @@ struct RemoteLayoutView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
+        .sheet(item: $editedSlot) { edited in
+            if let model, let component = model.layout?.pages.flatMap(\.cells).first(where: { $0.id == edited.cellId })?.component {
+                SlotEditSheet(component: component, key: edited.key, groups: commandGroups) { model.setSlot(edited.cellId, edited.key, $0) }
+            }
+        }
         .task {
             let model = self.model ?? makeModel()
             self.model = model
@@ -49,7 +55,11 @@ struct RemoteLayoutView: View {
     }
 
     private func pages(_ layout: SharedLogic.Layout) -> some View {
-        PagedLayout(layout: layout, actions: SlotActions(commands: commands, onCommand: onCommand), model: model, page: $page)
+        let actions = SlotActions(commands: commandGroups.flatMap(\.commands), onCommand: onCommand, editing: model?.isEditing == true) { cellId, key in
+            model?.select(cellId)
+            editedSlot = EditedSlot(cellId: cellId, key: key)
+        }
+        return PagedLayout(layout: layout, actions: actions, model: model, page: $page)
     }
 }
 
@@ -110,6 +120,7 @@ private struct PageGrid: View {
     @State private var drag: CGSize?
     @State private var target = (dx: 0, dy: 0)
     @State private var preview: LayoutPage?
+    @State private var moving = false
 
     private var editing: Bool { model?.isEditing == true }
 
@@ -121,10 +132,11 @@ private struct PageGrid: View {
                 let dragged = drag != nil && cell.id == model?.selected
                 let shown = dragged ? cell : moved[cell.id] ?? cell
 
-                LayoutCellView(cell: cell, actions: actions)
-                    .allowsHitTesting(!editing)
+                LayoutCellView(cell: cell, actions: cellActions(cell))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .overlay { if editing { editOverlay(cell, dragged: dragged, fits: preview != nil) } }
+                    .contentShape(Rectangle())
+                    .simultaneousGesture(dragGesture(cell), including: editing ? .all : .none)
+                    .overlay { if editing && model?.selected == cell.id { outline(dragged: dragged, fits: preview != nil) } }
                     .opacity(dragged ? 0.8 : 1)
                     .offset(dragged ? drag ?? .zero : .zero)
                     .zIndex(dragged ? 1 : 0)
@@ -143,40 +155,49 @@ private struct PageGrid: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    /// Touching selects, dragging moves; slots inside the component are inactive while editing.
-    private func editOverlay(_ cell: LayoutCell, dragged: Bool, fits: Bool) -> some View {
-        ZStack {
-            Color.clear.contentShape(Rectangle())
-            if model?.selected == cell.id {
-                RoundedRectangle(cornerRadius: 14)
-                    .strokeBorder(dragged && !fits ? Color.red : Color.accentColor, lineWidth: 2)
+    /// A drag that starts on a slot moves the component instead of editing the slot.
+    private func cellActions(_ cell: LayoutCell) -> SlotActions {
+        var cellActions = actions.forCell(cell.id)
+        let edit = cellActions.onEditSlot
+        cellActions.onEditSlot = { if !moving { edit($0, $1) } }
+        return cellActions
+    }
+
+    private func outline(dragged: Bool, fits: Bool) -> some View {
+        RoundedRectangle(cornerRadius: 14)
+            .strokeBorder(dragged && !fits ? Color.red : Color.accentColor, lineWidth: 2)
+            .allowsHitTesting(false)
+    }
+
+    /// Touching selects, dragging moves.
+    private func dragGesture(_ cell: LayoutCell) -> some Gesture {
+        DragGesture(minimumDistance: 0, coordinateSpace: .global)
+            .onChanged { value in
+                if model?.selected != cell.id { model?.select(cell.id) }
+                guard drag != nil || hypot(value.translation.width, value.translation.height) > 4 else {
+                    moving = false
+                    return
+                }
+                moving = true
+                let started = drag == nil
+                drag = value.translation
+                let moved = shift(value.translation)
+                if started || moved != target {
+                    target = moved
+                    preview = model?.movedSelected(moved.dx, moved.dy)?.pages.first { $0.id == page.id }
+                }
             }
-        }
-        .gesture(
-            DragGesture(minimumDistance: 0, coordinateSpace: .global)
-                .onChanged { value in
-                    if model?.selected != cell.id { model?.select(cell.id) }
-                    guard drag != nil || hypot(value.translation.width, value.translation.height) > 4 else { return }
-                    let started = drag == nil
-                    drag = value.translation
-                    let moved = shift(value.translation)
-                    if started || moved != target {
-                        target = moved
-                        preview = model?.movedSelected(moved.dx, moved.dy)?.pages.first { $0.id == page.id }
-                    }
+            .onEnded { _ in
+                guard drag != nil else { return }
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) {
+                    model?.moveSelected(target.dx, target.dy)
+                    drag = nil
+                    target = (0, 0)
+                    preview = nil
                 }
-                .onEnded { value in
-                    guard drag != nil else { return }
-                    var transaction = Transaction()
-                    transaction.disablesAnimations = true
-                    withTransaction(transaction) {
-                        model?.moveSelected(target.dx, target.dy)
-                        drag = nil
-                        target = (0, 0)
-                        preview = nil
-                    }
-                }
-        )
+            }
     }
 
     private func shift(_ translation: CGSize) -> (dx: Int, dy: Int) {
@@ -272,6 +293,6 @@ private struct PageDots: View {
     }
 }
 
-private extension Array {
+extension Array {
     subscript(safe index: Int) -> Element? { indices.contains(index) ? self[index] : nil }
 }

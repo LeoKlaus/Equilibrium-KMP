@@ -14,7 +14,7 @@ struct LayoutCellView: View {
         case .button(let button): SlotButton(slot: button.slot, actions: actions)
         case .dpad(let dpad): DpadView(dpad: dpad, actions: actions)
         case .rocker(let rocker): RockerView(rocker: rocker, actions: actions)
-        case .transport(let transport): TransportView(transport: transport, rows: Int(cell.h), actions: actions)
+        case .transport(let transport): TransportView(transport: transport, columns: Int(cell.w), rows: Int(cell.h), actions: actions)
         case .numpad(let numpad): NumpadView(numpad: numpad, actions: actions)
         case .colors(let colors): ColorsView(colors: colors, actions: actions)
         case .unknown(let unknown):
@@ -68,31 +68,31 @@ struct DpadView: View {
             Circle()
                 .fill(self.colorScheme == .light ? .quinary : .quaternary)
                 .frame(width: side * 0.8, height: side * 0.8)
-            arrowButton(dpad.up, "arrowtriangle.up.fill", size: arrow)
+            arrowButton(dpad.up, "up", "arrowtriangle.up.fill", size: arrow)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 .padding(side * 0.075)
-            arrowButton(dpad.down, "arrowtriangle.down.fill", size: arrow)
+            arrowButton(dpad.down, "down", "arrowtriangle.down.fill", size: arrow)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                 .padding(side * 0.075)
-            arrowButton(dpad.left, "arrowtriangle.left.fill", size: arrow)
+            arrowButton(dpad.left, "left", "arrowtriangle.left.fill", size: arrow)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                 .padding(side * 0.075)
-            arrowButton(dpad.right, "arrowtriangle.right.fill", size: arrow)
+            arrowButton(dpad.right, "right", "arrowtriangle.right.fill", size: arrow)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
                 .padding(side * 0.075)
-            if let select = dpad.select {
-                SlotControl(slot: select, actions: actions) {
-                    SlotText(text: actions.label(select), lineLimit: 1)
+            if dpad.select != nil || actions.editing {
+                SlotControl(slot: dpad.select, key: "select", actions: actions) {
+                    SlotLabel(slot: dpad.select, actions: actions)
                         .foregroundStyle(.tint)
                         .frame(width: side * 0.32, height: side * 0.32)
                         .background(Circle().fill(.quinary))
                 }
                 .buttonStyle(.plain)
             }
-            cornerButton(dpad.topLeft, size: corner, alignment: .topLeading)
-            cornerButton(dpad.topRight, size: corner, alignment: .topTrailing)
-            cornerButton(dpad.bottomLeft, size: corner, alignment: .bottomLeading)
-            cornerButton(dpad.bottomRight, size: corner, alignment: .bottomTrailing)
+            cornerButton(dpad.topLeft, "top_left", size: corner, alignment: .topLeading)
+            cornerButton(dpad.topRight, "top_right", size: corner, alignment: .topTrailing)
+            cornerButton(dpad.bottomLeft, "bottom_left", size: corner, alignment: .bottomLeading)
+            cornerButton(dpad.bottomRight, "bottom_right", size: corner, alignment: .bottomTrailing)
         }
         .aspectRatio(1, contentMode: .fit)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -100,9 +100,9 @@ struct DpadView: View {
     }
 
     @ViewBuilder
-    private func arrowButton(_ slot: Slot?, _ symbol: String, size: CGFloat) -> some View {
-        if let slot {
-            SlotControl(slot: slot, actions: actions) {
+    private func arrowButton(_ slot: Slot?, _ key: String, _ symbol: String, size: CGFloat) -> some View {
+        if slot != nil || actions.editing {
+            SlotControl(slot: slot, key: key, actions: actions) {
                 Image(systemName: symbol)
                     .font(.system(size: size * 0.7))
                     .foregroundStyle(.tint.opacity(0.75))
@@ -113,9 +113,9 @@ struct DpadView: View {
     }
 
     @ViewBuilder
-    private func cornerButton(_ slot: Slot?, size: CGFloat, alignment: Alignment) -> some View {
-        if let slot {
-            SlotButton(slot: slot, actions: actions, lineLimit: 1)
+    private func cornerButton(_ slot: Slot?, _ key: String, size: CGFloat, alignment: Alignment) -> some View {
+        if slot != nil || actions.editing {
+            SlotButton(slot: slot, key: key, actions: actions, lineLimit: 1)
                 .frame(width: size, height: size)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: alignment)
         }
@@ -131,19 +131,19 @@ struct RockerView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            segment(rocker.plus) { Image(systemName: "plus") }
-            if let center = rocker.center {
-                segment(center) { SlotText(text: actions.label(center), lineLimit: 1) }
+            segment(rocker.plus, "plus") { Image(systemName: "plus") }
+            if rocker.center != nil || actions.editing {
+                segment(rocker.center, "center") { SlotLabel(slot: rocker.center, actions: actions) }
             }
-            segment(rocker.minus) { Image(systemName: "minus") }
+            segment(rocker.minus, "minus") { Image(systemName: "minus") }
         }
         .background(Capsule().fill(self.colorScheme == .light ? .quinary : .quaternary))
     }
 
     @ViewBuilder
-    private func segment<Content: View>(_ slot: Slot?, @ViewBuilder content: @escaping () -> Content) -> some View {
-        if let slot {
-            SlotControl(slot: slot, actions: actions, label: content)
+    private func segment<Content: View>(_ slot: Slot?, _ key: String, @ViewBuilder content: @escaping () -> Content) -> some View {
+        if slot != nil || actions.editing {
+            SlotControl(slot: slot, key: key, actions: actions, label: content)
                 .foregroundStyle(.tint)
                 .buttonStyle(.plain)
         } else {
@@ -155,17 +155,20 @@ struct RockerView: View {
 struct TransportView: View {
 
     let transport: LayoutComponent.Transport
+    let columns: Int
     let rows: Int
     let actions: SlotActions
 
     var body: some View {
-        let slots = transport.buttons
-        ButtonGrid(items: slots, columns: max(1, (slots.count + rows - 1) / max(rows, 1))) { slot in
-            SlotControl(slot: slot, actions: actions) {
-                if let symbol = slot.label == nil ? symbol(for: actions.button(slot)) : nil {
-                    Image(systemName: symbol).resizable().scaledToFit().frame(maxHeight: 20)
+        let canAdd = actions.editing && transport.buttons.count < columns * rows
+        let indices = Array(0..<transport.buttons.count + (canAdd ? 1 : 0))
+        ButtonGrid(items: indices, columns: max(1, (indices.count + rows - 1) / max(rows, 1))) { index in
+            let slot = transport.buttons[safe: index]
+            SlotControl(slot: slot, key: String(index), actions: actions) {
+                if let slot, slot.label == nil, let symbol = symbol(for: actions.button(slot)) {
+                    Image(systemName: symbol).resizable().scaledToFit().frame(maxWidth: 24, maxHeight: 24)
                 } else {
-                    SlotText(text: actions.label(slot), lineLimit: 1)
+                    SlotLabel(slot: slot, actions: actions)
                 }
             }
             .buttonStyle(.bordered)
@@ -197,7 +200,7 @@ struct NumpadView: View {
     var body: some View {
         let digits: [Int?] = Array(1...9) + [nil, 0, nil]
         ButtonGrid(items: digits, columns: 3) { digit in
-            SlotControl(slot: numpad.digits[KotlinInt(int: Int32(digit))], actions: actions) {
+            SlotControl(slot: numpad.digits[KotlinInt(int: Int32(digit))], key: String(digit), actions: actions) {
                 Text("\(digit)").font(.title3)
             }
             .buttonStyle(.bordered)
@@ -212,13 +215,13 @@ struct ColorsView: View {
     let actions: SlotActions
 
     var body: some View {
-        let buttons: [(Slot?, Color)] = [
-            (colors.red, .red), (colors.green, .green), (colors.yellow, .yellow), (colors.blue, .blue),
+        let buttons: [(String, Slot?, Color)] = [
+            ("red", colors.red, .red), ("green", colors.green, .green), ("yellow", colors.yellow, .yellow), ("blue", colors.blue, .blue),
         ]
         HStack(spacing: componentGap) {
             ForEach(buttons.indices, id: \.self) { index in
-                let (slot, color) = buttons[index]
-                SlotControl(slot: slot, actions: actions) {
+                let (key, slot, color) = buttons[index]
+                SlotControl(slot: slot, key: key, actions: actions) {
                     RoundedRectangle(cornerRadius: 14)
                         .fill(color.opacity(actions.isAssigned(slot) ? 1 : 0.2))
                 }
@@ -237,7 +240,7 @@ struct ColorsView: View {
                 .frame(width: 240, height: 240)
             RockerView(rocker: LayoutComponent.Rocker(plus: slot(""), minus: slot(""), center: slot("Mute")), actions: none)
                 .frame(width: 70, height: 200)
-            TransportView(transport: LayoutComponent.Transport(buttons: [slot("<<"), slot("Play"), slot(">>")]), rows: 1, actions: none)
+            TransportView(transport: LayoutComponent.Transport(buttons: [slot("<<"), slot("Play"), slot(">>")]), columns: 3, rows: 1, actions: none)
                 .frame(height: 56)
             NumpadView(numpad: LayoutComponent.Numpad(digits: [1: slot(""), 2: slot("")]), actions: none)
                 .frame(width: 220, height: 280)

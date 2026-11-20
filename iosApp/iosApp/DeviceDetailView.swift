@@ -55,7 +55,7 @@ struct DeviceDetailView: View {
         RemoteLayoutView(
             model: $layout,
             makeModel: { session.deviceLayout(device.id?.int32Value ?? 0) },
-            commands: device.commands ?? [],
+            commandGroups: [CommandGroup(title: device.name, commands: device.commands ?? [])],
             onCommand: sendCommand
         )
     }

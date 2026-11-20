@@ -79,7 +79,7 @@ struct SceneDetailView: View {
         RemoteLayoutView(
             model: $layout,
             makeModel: { session.sceneLayout(scene.id?.int32Value ?? 0) },
-            commands: (scene.devices ?? []).flatMap { $0.commands ?? [] },
+            commandGroups: (scene.devices ?? []).map { CommandGroup(title: $0.name, commands: $0.commands ?? []) },
             onCommand: sendCommand
         )
     }
