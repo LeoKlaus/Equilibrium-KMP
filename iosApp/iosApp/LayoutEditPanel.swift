@@ -30,16 +30,18 @@ struct LayoutEditPanel: View {
                     model.setRows(page, Int(page.rows) + $0)
                 }
             }
-            if let cell = model.selectedCell {
-                HStack {
-                    CountStepper(label: "Width", value: Int(cell.w), canDecrease: model.canResizeSelected(-1, 0), canIncrease: model.canResizeSelected(1, 0)) {
-                        model.resizeSelected($0, 0)
-                    }
-                    CountStepper(label: "Height", value: Int(cell.h), canDecrease: model.canResizeSelected(0, -1), canIncrease: model.canResizeSelected(0, 1)) {
-                        model.resizeSelected(0, $0)
-                    }
+            let cell = model.selectedCell
+            HStack {
+                CountStepper(label: "Width", value: Int(cell?.w ?? 0), canDecrease: model.canResizeSelected(-1, 0), canIncrease: model.canResizeSelected(1, 0)) {
+                    model.resizeSelected($0, 0)
+                }
+                CountStepper(label: "Height", value: Int(cell?.h ?? 0), canDecrease: model.canResizeSelected(0, -1), canIncrease: model.canResizeSelected(0, 1)) {
+                    model.resizeSelected(0, $0)
                 }
             }
+            // Always laid out, so selecting a component doesn't resize the grid above.
+            .opacity(cell == nil ? 0 : 1)
+            .accessibilityHidden(cell == nil)
             HStack {
                 Button("Add", systemImage: "plus") { picking = true }
                     .frame(maxWidth: .infinity)

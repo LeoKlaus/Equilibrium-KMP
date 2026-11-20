@@ -24,7 +24,7 @@ struct RemoteLayoutView: View {
         Group {
             if let layout = model?.layout {
                 VStack(spacing: 0) {
-                    pages(layout).allowsHitTesting(model?.isEditing != true)
+                    pages(layout)
                     if let model, model.isEditing, let current = layout.pages[safe: page] ?? layout.pages.last {
                         Divider()
                         LayoutEditPanel(model: model, page: current, pageIndex: min(page, layout.pages.count - 1), pageCount: layout.pages.count)
@@ -49,7 +49,7 @@ struct RemoteLayoutView: View {
     }
 
     private func pages(_ layout: SharedLogic.Layout) -> some View {
-        PagedLayout(layout: layout, actions: SlotActions(commands: commands, onCommand: onCommand), page: $page)
+        PagedLayout(layout: layout, actions: SlotActions(commands: commands, onCommand: onCommand), model: model, page: $page)
     }
 }
 
@@ -59,6 +59,7 @@ private struct PagedLayout: View {
 
     let layout: SharedLogic.Layout
     let actions: SlotActions
+    let model: LayoutModel?
     @Binding var page: Int
 
     var body: some View {
@@ -70,12 +71,16 @@ private struct PagedLayout: View {
 
         VStack(spacing: 0) {
             #if os(iOS)
-            TabView(selection: spread) {
-                ForEach(spreads.indices, id: \.self) { index in
-                    spreadView(spreads[index], perScreen: perScreen).tag(index)
+            if spreads.count > 1 {
+                TabView(selection: spread) {
+                    ForEach(spreads.indices, id: \.self) { index in
+                        spreadView(spreads[index], perScreen: perScreen).tag(index)
+                    }
                 }
+                .tabViewStyle(.page(indexDisplayMode: .never))
+            } else {
+                spreadView(spreads[0], perScreen: perScreen)
             }
-            .tabViewStyle(.page(indexDisplayMode: .never))
             #else
             spreadView(spreads[spread.wrappedValue], perScreen: perScreen)
             #endif
@@ -89,7 +94,7 @@ private struct PagedLayout: View {
     /// An odd last page keeps its half-width slot, so cells match the other spreads.
     private func spreadView(_ pages: [LayoutPage], perScreen: Int) -> some View {
         HStack(spacing: 0) {
-            ForEach(pages, id: \.id) { PageGrid(page: $0, actions: actions) }
+            ForEach(pages, id: \.id) { PageGrid(page: $0, actions: actions, model: model) }
             ForEach(0..<perScreen - pages.count, id: \.self) { _ in Color.clear }
         }
     }
@@ -99,16 +104,102 @@ private struct PageGrid: View {
 
     let page: LayoutPage
     let actions: SlotActions
+    let model: LayoutModel?
+
+    @State private var step: CGFloat = 1
+    @State private var drag: CGSize?
+    @State private var target = (dx: 0, dy: 0)
+    @State private var preview: LayoutPage?
+
+    private var editing: Bool { model?.isEditing == true }
 
     var body: some View {
+        let moved = Dictionary(uniqueKeysWithValues: (preview?.cells ?? []).map { ($0.id, $0) })
+
         CellGrid(columns: Int(page.columns), rows: Int(page.rows)) {
             ForEach(page.cells, id: \.id) { cell in
+                let dragged = drag != nil && cell.id == model?.selected
+                let shown = dragged ? cell : moved[cell.id] ?? cell
+
                 LayoutCellView(cell: cell, actions: actions)
+                    .allowsHitTesting(!editing)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .layoutValue(key: CellFrame.self, value: CellFrame(x: Int(cell.x), y: Int(cell.y), w: Int(cell.w), h: Int(cell.h)))
+                    .overlay { if editing { editOverlay(cell, dragged: dragged, fits: preview != nil) } }
+                    .opacity(dragged ? 0.8 : 1)
+                    .offset(dragged ? drag ?? .zero : .zero)
+                    .zIndex(dragged ? 1 : 0)
+                    .layoutValue(key: CellFrame.self, value: CellFrame(x: Int(shown.x), y: Int(shown.y), w: Int(shown.w), h: Int(shown.h)))
+                    .animation(.default, value: [shown.x, shown.y])
             }
         }
+        .background {
+            if editing {
+                GridSlots(columns: Int(page.columns), rows: Int(page.rows))
+                    .contentShape(Rectangle())
+                    .onTapGesture { model?.select(nil) }
+            }
+        }
+        .onGeometryChange(for: CGFloat.self) { ($0.size.width + gridGap) / CGFloat(page.columns) } action: { step = $0 }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    /// Touching selects, dragging moves; slots inside the component are inactive while editing.
+    private func editOverlay(_ cell: LayoutCell, dragged: Bool, fits: Bool) -> some View {
+        ZStack {
+            Color.clear.contentShape(Rectangle())
+            if model?.selected == cell.id {
+                RoundedRectangle(cornerRadius: 14)
+                    .strokeBorder(dragged && !fits ? Color.red : Color.accentColor, lineWidth: 2)
+            }
+        }
+        .gesture(
+            DragGesture(minimumDistance: 0, coordinateSpace: .global)
+                .onChanged { value in
+                    if model?.selected != cell.id { model?.select(cell.id) }
+                    guard drag != nil || hypot(value.translation.width, value.translation.height) > 4 else { return }
+                    let started = drag == nil
+                    drag = value.translation
+                    let moved = shift(value.translation)
+                    if started || moved != target {
+                        target = moved
+                        preview = model?.movedSelected(moved.dx, moved.dy)?.pages.first { $0.id == page.id }
+                    }
+                }
+                .onEnded { value in
+                    guard drag != nil else { return }
+                    var transaction = Transaction()
+                    transaction.disablesAnimations = true
+                    withTransaction(transaction) {
+                        model?.moveSelected(target.dx, target.dy)
+                        drag = nil
+                        target = (0, 0)
+                        preview = nil
+                    }
+                }
+        )
+    }
+
+    private func shift(_ translation: CGSize) -> (dx: Int, dy: Int) {
+        (Int((translation.width / step).rounded()), Int((translation.height / step).rounded()))
+    }
+}
+
+/// The empty cells of a page's grid, drawn while editing.
+private struct GridSlots: View {
+
+    let columns: Int
+    let rows: Int
+
+    var body: some View {
+        Canvas { context, size in
+            let cell = (size.width - gridGap * CGFloat(columns - 1)) / CGFloat(columns)
+            for column in 0..<columns {
+                for row in 0..<rows {
+                    let origin = CGPoint(x: (cell + gridGap) * CGFloat(column), y: (cell + gridGap) * CGFloat(row))
+                    context.fill(Path(roundedRect: CGRect(origin: origin, size: CGSize(width: cell, height: cell)), cornerRadius: cell * 0.15), with: .color(.secondary.opacity(0.15)))
+                }
+            }
+        }
     }
 }
 

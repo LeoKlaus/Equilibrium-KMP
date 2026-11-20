@@ -163,7 +163,7 @@ struct TransportView: View {
         ButtonGrid(items: slots, columns: max(1, (slots.count + rows - 1) / max(rows, 1))) { slot in
             SlotControl(slot: slot, actions: actions) {
                 if let symbol = slot.label == nil ? symbol(for: actions.button(slot)) : nil {
-                    Image(systemName: symbol).font(.title3)
+                    Image(systemName: symbol).resizable().scaledToFit().frame(maxHeight: 20)
                 } else {
                     SlotText(text: actions.label(slot), lineLimit: 1)
                 }
