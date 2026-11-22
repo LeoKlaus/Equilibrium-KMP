@@ -67,8 +67,8 @@ private struct LayoutEditing<Details: View>: ViewModifier {
                 } else {
                     ToolbarItem(placement: .primaryAction) {
                         Menu {
-                            Button("Edit layout") { run("starting layout editing") { try await $0.startEditing() } }
-                            Button(detailsLabel) { showDetails = true }
+                            Button("Edit layout", systemImage: "rectangle.3.group") { run("starting layout editing") { try await $0.startEditing() } }
+                            Button(detailsLabel, systemImage: "square.and.pencil") { showDetails = true }
                         } label: {
                             Image(systemName: "pencil")
                         }

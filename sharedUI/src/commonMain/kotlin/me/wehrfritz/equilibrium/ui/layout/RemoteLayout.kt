@@ -122,8 +122,7 @@ fun RemoteLayout(
         },
         editing = draft != null,
         onEditSlot = { cellId, key ->
-            editor.select(cellId)
-            editedSlot = cellId to key
+            if (selected == cellId) editedSlot = cellId to key else editor.select(cellId)
         },
     )
     LayoutPages(layout, editor, draft != null, selected, actions, onError, modifier)

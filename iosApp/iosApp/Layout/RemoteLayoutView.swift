@@ -131,6 +131,7 @@ private struct PageGrid: View {
     @State private var target = (dx: 0, dy: 0)
     @State private var preview: LayoutPage?
     @State private var moving = false
+    @State private var slotPressed = false
     @State private var resize: CGSize?
     @State private var resizePreview: LayoutCell?
     @State private var resizeTarget = (dw: 0, dh: 0)
@@ -183,11 +184,14 @@ private struct PageGrid: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    /// A drag that starts on a slot moves the component instead of editing the slot.
     private func cellActions(_ cell: LayoutCell) -> SlotActions {
         var cellActions = actions.forCell(cell.id)
         let edit = cellActions.onEditSlot
-        cellActions.onEditSlot = { if !moving { edit($0, $1) } }
+        cellActions.onEditSlot = {
+            guard !moving else { return }
+            slotPressed = true
+            if model?.selected == cell.id { edit($0, $1) } else { model?.select(cell.id) }
+        }
         return cellActions
     }
 
@@ -233,16 +237,15 @@ private struct PageGrid: View {
             .allowsHitTesting(false)
     }
 
-    /// Touching selects, dragging moves.
     private func dragGesture(_ cell: LayoutCell) -> some Gesture {
         DragGesture(minimumDistance: 0, coordinateSpace: .global)
             .updating($touching) { _, touching, _ in touching = true }
             .onChanged { value in
-                if model?.selected != cell.id { model?.select(cell.id) }
                 guard drag != nil || hypot(value.translation.width, value.translation.height) > 4 else {
                     moving = false
                     return
                 }
+                if model?.selected != cell.id { model?.select(cell.id) }
                 moving = true
                 let started = drag == nil
                 drag = value.translation
@@ -252,7 +255,14 @@ private struct PageGrid: View {
                     preview = model?.movedSelected(moved.dx, moved.dy)?.pages.first { $0.id == page.id }
                 }
             }
-            .onEnded { _ in endDrag(commit: true) }
+            .onEnded { _ in
+                let dragged = drag != nil
+                endDrag(commit: true)
+                Task {
+                    if !dragged && !slotPressed { model?.select(cell.id) }
+                    slotPressed = false
+                }
+            }
     }
 
     private func endDrag(commit: Bool) {
