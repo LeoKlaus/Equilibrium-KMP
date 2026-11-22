@@ -75,6 +75,17 @@ struct SceneDetailView: View {
 
     private var editing: Bool { layout?.isEditing == true }
 
+    private var isCurrent: Bool { scene.id != nil && session.currentSceneStatus?.currentScene?.id == scene.id }
+
+    /// The power and input commands of the startup macro, to put a device right without restarting the scene.
+    private var fixCommands: [(commandName: String, deviceName: String?, id: Int32)] {
+        (scene.startMacro?.commands ?? []).compactMap { command in
+            guard let id = command.id, command.commandGroup == .power || command.commandGroup == .input else { return nil }
+            let device = (scene.devices ?? []).first { $0.id == command.deviceId }
+            return (command.name, device?.name, id.int32Value)
+        }
+    }
+
     private var content: some View {
         RemoteLayoutView(
             model: $layout,
@@ -92,6 +103,25 @@ struct SceneDetailView: View {
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
+                if !editing && isCurrent && !fixCommands.isEmpty {
+                    ToolbarItem(placement: .primaryAction) {
+                        Menu {
+                            ForEach(fixCommands, id: \.id) { fix in
+                                Button {
+                                    sendCommand(fix.id)
+                                } label: {
+                                    Text(fix.commandName)
+                                    if let device = fix.deviceName {
+                                        Text(device)
+                                    }
+                                }
+                            }
+                        } label: {
+                            Label("Fix", systemImage: "wrench.and.screwdriver")
+                        }
+                    }
+                }
+
                 if !editing && !(scene.macros?.isEmpty ?? true) {
                     ToolbarItem(placement: .primaryAction) {
                         Menu {
@@ -111,7 +141,7 @@ struct SceneDetailView: View {
                         if session.currentSceneStatus?.sceneStatus == .starting
                             || session.currentSceneStatus?.sceneStatus == .stopping {
                             ProgressView()
-                        } else if session.currentSceneStatus?.currentScene == scene {
+                        } else if isCurrent {
                             Button(role: .destructive, action: stopScene) {
                                 Image(systemName: "power.circle.fill")
                                     .foregroundStyle(.red)
