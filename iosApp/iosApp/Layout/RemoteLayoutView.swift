@@ -131,6 +131,9 @@ private struct PageGrid: View {
     @State private var target = (dx: 0, dy: 0)
     @State private var preview: LayoutPage?
     @State private var moving = false
+    @State private var resize: CGSize?
+    @State private var resizePreview: LayoutCell?
+    @State private var resizeTarget = (dw: 0, dh: 0)
     @GestureState private var touching = false
 
     private var editing: Bool { model?.isEditing == true }
@@ -141,13 +144,19 @@ private struct PageGrid: View {
         CellGrid(columns: Int(page.columns), rows: Int(page.rows)) {
             ForEach(page.cells, id: \.id) { cell in
                 let dragged = drag != nil && cell.id == model?.selected
-                let shown = dragged ? cell : moved[cell.id] ?? cell
+                let resized = resize != nil && cell.id == model?.selected ? resizePreview : nil
+                let shown = dragged ? cell : resized ?? moved[cell.id] ?? cell
 
                 LayoutCellView(cell: cell, actions: cellActions(cell))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .contentShape(Rectangle())
                     .simultaneousGesture(dragGesture(cell), including: editing ? .all : .none)
-                    .overlay { if editing && model?.selected == cell.id { outline(dragged: dragged, fits: preview != nil) } }
+                    .overlay {
+                        if editing && model?.selected == cell.id {
+                            outline(dragged: dragged, fits: preview != nil)
+                            resizeHandle
+                        }
+                    }
                     .opacity(dragged ? 0.8 : 1)
                     .offset(dragged ? drag ?? .zero : .zero)
                     .zIndex(dragged ? 1 : 0)
@@ -180,6 +189,42 @@ private struct PageGrid: View {
         let edit = cellActions.onEditSlot
         cellActions.onEditSlot = { if !moving { edit($0, $1) } }
         return cellActions
+    }
+
+    /// The corner grip of the selected component: dragging it resizes the component.
+    private var resizeHandle: some View {
+        Image(systemName: "arrow.up.left.and.arrow.down.right")
+            .font(.system(size: 11, weight: .bold))
+            .foregroundStyle(.white)
+            .frame(width: 22, height: 22)
+            .background(Circle().fill(Color.accentColor))
+            .padding(7)
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 0, coordinateSpace: .global)
+                    .onChanged { value in
+                        let started = resize == nil
+                        resize = value.translation
+                        let shift = shift(value.translation)
+                        if started || shift != (resizeTarget.dw, resizeTarget.dh) {
+                            resizeTarget = (shift.dx, shift.dy)
+                            resizePreview = model?.resizedSelectedNearest(shift.dx, shift.dy)?.pages
+                                .first { $0.id == page.id }?.cells.first { $0.id == model?.selected }
+                        }
+                    }
+                    .onEnded { _ in
+                        var transaction = Transaction()
+                        transaction.disablesAnimations = true
+                        withTransaction(transaction) {
+                            model?.resizeSelectedNearest(resizeTarget.dw, resizeTarget.dh)
+                            resize = nil
+                            resizePreview = nil
+                            resizeTarget = (0, 0)
+                        }
+                    }
+            )
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+            .accessibilityLabel("Resize")
     }
 
     private func outline(dragged: Bool, fits: Bool) -> some View {

@@ -22,7 +22,10 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.OpenInFull
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
@@ -213,6 +216,7 @@ private fun PageGrid(
         ).coerceAtLeast(0.dp)
         val slotColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
         var dragOffset by remember { mutableStateOf<Offset?>(null) }
+        var resizeOffset by remember { mutableStateOf<Offset?>(null) }
 
         Box(
             Modifier
@@ -227,16 +231,20 @@ private fun PageGrid(
             val preview = shift?.let { (dx, dy) -> editor.movedSelected(dx, dy) }
                 ?.pages?.firstOrNull { it.id == page.id }?.cells?.associateBy { it.id }
 
+            val resizeShift = resizeOffset?.let { (it.x / stepPx).roundToInt() to (it.y / stepPx).roundToInt() }
+            val resized = resizeShift?.let { (dw, dh) -> editor.resizedSelectedNearest(dw, dh) }
+                ?.pages?.firstOrNull { it.id == page.id }?.cells?.firstOrNull { it.id == selected }
+
             page.cells.forEach { cell ->
                 key(cell.id) {
                     val dragged = dragOffset != null && cell.id == selected
-                    val shown = if (dragged) cell else preview?.get(cell.id) ?: cell
+                    val shown = if (dragged) cell else if (resized != null && cell.id == selected) resized else preview?.get(cell.id) ?: cell
                     val x by animateDpAsState(step * shown.x)
                     val y by animateDpAsState(step * shown.y)
                     Box(
                         Modifier
                             .offset(x, y)
-                            .size(cellSize.span(cell.w), cellSize.span(cell.h))
+                            .size(cellSize.span(shown.w), cellSize.span(shown.h))
                             .zIndex(if (dragged) 1f else 0f)
                             .then(if (editing) Modifier.editGestures(
                                 onTap = { editor.select(cell.id) },
@@ -258,10 +266,49 @@ private fun PageGrid(
                         if (editing && cell.id == selected) {
                             val color = if (dragged && preview == null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
                             Box(Modifier.fillMaxSize().border(2.dp, color, RoundedCornerShape(14.dp)))
+                            ResizeHandle(
+                                Modifier.align(Alignment.BottomEnd),
+                                onStart = { resizeOffset = Offset.Zero },
+                                onDrag = { resizeOffset = resizeOffset?.plus(it) },
+                                onEnd = {
+                                    resizeShift?.let { (dw, dh) -> editor.resizeSelectedNearest(dw, dh) }
+                                    resizeOffset = null
+                                },
+                                onCancel = { resizeOffset = null },
+                            )
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+/** The corner grip of the selected component: dragging it resizes the component. */
+@Composable
+private fun ResizeHandle(modifier: Modifier, onStart: () -> Unit, onDrag: (Offset) -> Unit, onEnd: () -> Unit, onCancel: () -> Unit) {
+    val start by rememberUpdatedState(onStart)
+    val drag by rememberUpdatedState(onDrag)
+    val end by rememberUpdatedState(onEnd)
+    val cancel by rememberUpdatedState(onCancel)
+
+    Box(
+        modifier
+            .padding(2.dp)
+            .size(36.dp)
+            .pointerInput(Unit) {
+                detectDragGestures(onDragStart = { start() }, onDragEnd = { end() }, onDragCancel = { cancel() }) { change, amount ->
+                    change.consume()
+                    drag(amount)
+                }
+            },
+        contentAlignment = Alignment.BottomEnd,
+    ) {
+        Box(
+            Modifier.padding(4.dp).size(22.dp).background(MaterialTheme.colorScheme.primary, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.Filled.OpenInFull, "Resize", Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onPrimary)
         }
     }
 }

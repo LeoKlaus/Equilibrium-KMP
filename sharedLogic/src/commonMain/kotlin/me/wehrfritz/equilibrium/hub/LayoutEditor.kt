@@ -1,5 +1,6 @@
 package me.wehrfritz.equilibrium.hub
 
+import kotlin.math.abs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -139,6 +140,22 @@ class LayoutEditor internal constructor(
 
     fun resizeSelected(dw: Int, dh: Int) {
         resized(dw, dh)?.let { _draft.value = it }
+    }
+
+    /**
+     * The draft with the selected component resized by as much of [dw], [dh] as is valid: the combination
+     * nearest to the request, so dragging a corner into a neighbour or past a limit stops there. Null without a selection.
+     */
+    fun resizedSelectedNearest(dw: Int, dh: Int): Layout? {
+        val widths = if (dw >= 0) 0..dw else dw..0
+        val heights = if (dh >= 0) 0..dh else dh..0
+        return widths.flatMap { w -> heights.map { h -> w to h } }
+            .sortedBy { (w, h) -> abs(dw - w) + abs(dh - h) }
+            .firstNotNullOfOrNull { (w, h) -> resized(w, h) }
+    }
+
+    fun resizeSelectedNearest(dw: Int, dh: Int) {
+        resizedSelectedNearest(dw, dh)?.let { _draft.value = it }
     }
 
     private fun resized(dw: Int, dh: Int) = changeSelected { it.copy(w = it.w + dw, h = it.h + dh) }

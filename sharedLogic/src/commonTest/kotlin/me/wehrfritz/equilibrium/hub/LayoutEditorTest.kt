@@ -344,4 +344,21 @@ class LayoutEditorTest {
 
         assertEquals(false, editor.canResizeSelected(0, -1)) // 3 controls need 3 rows
     }
+
+    @Test
+    fun resizingByDraggingStopsAtTheNearestValidSize() = runTest {
+        val editor = editing()
+        editor.addComponent("p1", "dpad") // 3x3 at 0,0; the button sits at x=3, y=2
+        val dpad = editor.selected.value!!
+
+        fun size(layout: Layout?) = layout?.pages?.first()?.cells?.first { it.id == dpad }?.let { it.w to it.h }
+
+        assertEquals(3 to 4, size(editor.resizedSelectedNearest(3, 2))) // width blocked by the button, height stops at the page edge
+        assertEquals(3 to 3, size(editor.resizedSelectedNearest(-2, -2))) // at its minimum
+        assertEquals(3 to 4, size(editor.resizedSelectedNearest(0, 1)))
+
+        editor.resizeSelectedNearest(1, 1)
+
+        assertEquals(3 to 4, editor.draft.value?.pages?.first()?.cells?.last()?.let { it.w to it.h })
+    }
 }
