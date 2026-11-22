@@ -65,10 +65,10 @@ final class LayoutModel {
 
     /// Mirrors the editor's flows until the calling task is cancelled.
     func observe() async {
-        async let saved: Void = mirror(editor.saved) { self.saved = $0 }
-        async let draft: Void = mirror(editor.draft) { self.draft = $0 }
-        async let selected: Void = mirror(editor.selected) { self.selected = $0 }
-        async let catalog: Void = mirror(editor.catalog) { self.catalog = $0 }
+        async let saved: Void = mirror(editor.saved) { _ in self.saved = self.editor.saved.value }
+        async let draft: Void = mirror(editor.draft) { _ in self.draft = self.editor.draft.value }
+        async let selected: Void = mirror(editor.selected) { _ in self.selected = self.editor.selected.value }
+        async let catalog: Void = mirror(editor.catalog) { _ in self.catalog = self.editor.catalog.value }
         _ = await (saved, draft, selected, catalog)
     }
 

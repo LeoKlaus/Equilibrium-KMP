@@ -33,7 +33,7 @@ struct SlotEditSheet: View {
         self.key = key
         self.groups = groups
         self.onApply = onApply
-        let slot = component.slot(key)
+        let slot = component.slot(key: key)
         self.slot = slot
         _commandId = State(initialValue: slot?.commandId)
         _label = State(initialValue: slot?.label ?? "")
@@ -104,47 +104,6 @@ struct SlotEditSheet: View {
         case .transport: "Button \((Int(key) ?? 0) + 1)"
         case .numpad: "Digit \(key)"
         default: key == "slot" ? "Button" : key.replacingOccurrences(of: "_", with: " ").capitalized
-        }
-    }
-}
-
-private extension LayoutComponent {
-
-    /// The slot kept under `key`, mirroring the shared `slot(key)`.
-    func slot(_ key: String) -> Slot? {
-        switch onEnum(of: self) {
-        case .button(let button): button.slot
-        case .dpad(let dpad):
-            switch key {
-            case "up": dpad.up
-            case "down": dpad.down
-            case "left": dpad.left
-            case "right": dpad.right
-            case "select": dpad.select
-            case "top_left": dpad.topLeft
-            case "top_right": dpad.topRight
-            case "bottom_left": dpad.bottomLeft
-            case "bottom_right": dpad.bottomRight
-            default: nil
-            }
-        case .rocker(let rocker):
-            switch key {
-            case "plus": rocker.plus
-            case "minus": rocker.minus
-            case "center": rocker.center
-            default: nil
-            }
-        case .transport(let transport): Int(key).flatMap { transport.buttons[safe: $0] }
-        case .numpad(let numpad): Int32(key).flatMap { numpad.digits[KotlinInt(int: $0)] }
-        case .colors(let colors):
-            switch key {
-            case "red": colors.red
-            case "green": colors.green
-            case "yellow": colors.yellow
-            case "blue": colors.blue
-            default: nil
-            }
-        case .unknown: nil
         }
     }
 }
