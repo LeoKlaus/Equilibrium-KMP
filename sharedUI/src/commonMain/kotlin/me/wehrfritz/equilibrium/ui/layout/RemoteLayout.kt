@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
@@ -71,6 +72,9 @@ import me.wehrfritz.equilibrium.hub.LayoutEditor
 private val GridGap = 8.dp
 private val GridPadding = 16.dp
 private val MaxCellSize = 80.dp
+
+/** From this width on, a remote shows two pages side by side (not while editing). */
+private val TwoPageWidth = 600.dp
 
 /** The commands one device offers, for assigning to slots. */
 class CommandGroup(val title: String, val commands: List<Command>)
@@ -147,17 +151,34 @@ private fun LayoutPages(
     onMessage: (String) -> Unit,
     modifier: Modifier,
 ) {
-    val pageCount by rememberUpdatedState(layout.pages.size)
-    val pagerState = rememberPagerState { pageCount }
+    var page by remember { mutableStateOf(0) }
 
     // A remote's left button stays on the left, whatever the language direction.
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        Column(modifier.fillMaxSize()) {
-            HorizontalPager(pagerState, Modifier.weight(1f)) { index ->
-                PageGrid(layout.pages[index], editing, selected, editor, actions)
+        BoxWithConstraints(modifier.fillMaxSize()) {
+            val count = layout.pages.size
+            val perScreen = if (!editing && count > 1 && maxWidth >= TwoPageWidth) 2 else 1
+            key(perScreen) {
+                val spreads = (count + perScreen - 1) / perScreen
+                val spreadCount by rememberUpdatedState(spreads)
+                val pagerState = rememberPagerState(initialPage = (page / perScreen).coerceAtMost(spreads - 1)) { spreadCount }
+                LaunchedEffect(pagerState.currentPage) { page = pagerState.currentPage * perScreen }
+
+                Column(Modifier.fillMaxSize()) {
+                    HorizontalPager(pagerState, Modifier.weight(1f)) { index ->
+                        // An odd last page keeps its half-width slot, so cells match the other spreads.
+                        Row(Modifier.fillMaxSize()) {
+                            repeat(perScreen) { slot ->
+                                Box(Modifier.weight(1f).fillMaxHeight()) {
+                                    layout.pages.getOrNull(index * perScreen + slot)?.let { PageGrid(it, editing, selected, editor, actions) }
+                                }
+                            }
+                        }
+                    }
+                    if (editing) LayoutEditPanel(editor, layout, page.coerceAtMost(count - 1), selected, onMessage)
+                    if (spreads > 1) PageDots(pagerState)
+                }
             }
-            if (editing) LayoutEditPanel(editor, layout, pagerState.currentPage, selected, onMessage)
-            if (layout.pages.size > 1) PageDots(pagerState)
         }
     }
 }
