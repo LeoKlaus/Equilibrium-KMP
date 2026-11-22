@@ -28,7 +28,10 @@ struct RemoteLayoutView: View {
                     pages(layout)
                     if let model, model.isEditing, let current = layout.pages[safe: page] ?? layout.pages.last {
                         Divider()
-                        LayoutEditPanel(model: model, page: current, pageIndex: min(page, layout.pages.count - 1), pageCount: layout.pages.count)
+                        LayoutEditPanel(model: model, page: current, pageIndex: min(page, layout.pages.count - 1), pageCount: layout.pages.count) {
+                            let new = layout.pages.count
+                            if model.addPage() { withAnimation { page = new } }
+                        }
                     }
                 }
             } else {

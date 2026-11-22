@@ -163,6 +163,13 @@ private fun LayoutPages(
                 val spreadCount by rememberUpdatedState(spreads)
                 val pagerState = rememberPagerState(initialPage = (page / perScreen).coerceAtMost(spreads - 1)) { spreadCount }
                 LaunchedEffect(pagerState.currentPage) { page = pagerState.currentPage * perScreen }
+                var showNewPage by remember { mutableStateOf(false) }
+                LaunchedEffect(count) {
+                    if (showNewPage) {
+                        showNewPage = false
+                        pagerState.animateScrollToPage(spreads - 1)
+                    }
+                }
 
                 Column(Modifier.fillMaxSize()) {
                     HorizontalPager(pagerState, Modifier.weight(1f)) { index ->
@@ -175,7 +182,11 @@ private fun LayoutPages(
                             }
                         }
                     }
-                    if (editing) LayoutEditPanel(editor, layout, page.coerceAtMost(count - 1), selected, onMessage)
+                    if (editing) LayoutEditPanel(
+                        editor, layout, page.coerceAtMost(count - 1), selected,
+                        onAddPage = { if (editor.addPage()) showNewPage = true },
+                        onMessage = onMessage,
+                    )
                     if (spreads > 1) PageDots(pagerState)
                 }
             }

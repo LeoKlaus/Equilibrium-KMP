@@ -245,4 +245,43 @@ class LayoutEditorTest {
         assertEquals(initial, editor.draft.value)
         assertNull(editor.movedSelected(0, 0))
     }
+
+    @Test
+    fun pagesCanBeAddedUpToTheHubsLimitAndCopyTheLastGridSize() = runTest {
+        val editor = editing() // 2 pages, limit 4
+
+        assertEquals(true, editor.addPage())
+        assertEquals(true, editor.addPage())
+        assertEquals(false, editor.canAddPage())
+        assertEquals(false, editor.addPage())
+
+        val pages = editor.draft.value!!.pages
+        assertEquals(4, pages.size)
+        assertEquals(listOf(3, 2), pages[2].let { listOf(it.columns, it.rows) })
+        assertEquals(4, pages.map { it.id }.toSet().size)
+        assertEquals(emptyList(), pages[3].cells)
+    }
+
+    @Test
+    fun removingAPageDropsItsComponentsAndSelection() = runTest {
+        val editor = editing()
+        editor.select("b")
+
+        assertEquals(true, editor.removePage("p1"))
+
+        assertEquals(listOf("p2"), editor.draft.value?.pages?.map { it.id })
+        assertNull(editor.selected.value)
+        assertEquals(false, editor.removePage("p2")) // the last page stays
+        assertEquals(false, editor.removePage("nope"))
+    }
+
+    @Test
+    fun removingAnotherPageKeepsTheSelection() = runTest {
+        val editor = editing()
+        editor.select("b")
+
+        editor.removePage("p2")
+
+        assertEquals("b", editor.selected.value)
+    }
 }

@@ -18,7 +18,9 @@ import me.wehrfritz.equilibrium.api.withSlot
 import me.wehrfritz.equilibrium.api.withColumns
 import me.wehrfritz.equilibrium.api.withComponent
 import me.wehrfritz.equilibrium.api.withRows
+import me.wehrfritz.equilibrium.api.withNewPage
 import me.wehrfritz.equilibrium.api.withoutCell
+import me.wehrfritz.equilibrium.api.withoutPage
 
 /**
  * The state behind a device's or scene's layout: the saved layout plus, while editing, a [draft]
@@ -82,6 +84,29 @@ class LayoutEditor internal constructor(
     fun setRows(pageId: String, rows: Int) {
         val max = _catalog.value?.maxRows ?: return
         _draft.update { it?.withRows(pageId, rows, max) }
+    }
+
+    /** Whether another page can be added within the hub's limit. */
+    fun canAddPage(): Boolean {
+        val max = _catalog.value?.maxPages ?: return false
+        return _draft.value?.withNewPage(max) != null
+    }
+
+    /** Appends an empty page. False if the hub's page limit is reached. */
+    fun addPage(): Boolean {
+        val max = _catalog.value?.maxPages ?: return false
+        val added = _draft.value?.withNewPage(max) ?: return false
+        _draft.value = added
+        return true
+    }
+
+    /** Removes the page with its components. False if it is the only page. */
+    fun removePage(pageId: String): Boolean {
+        val layout = _draft.value ?: return false
+        val removed = layout.withoutPage(pageId) ?: return false
+        _draft.value = removed
+        if (removed.pages.none { page -> page.cells.any { it.id == _selected.value } }) _selected.value = null
+        return true
     }
 
     fun select(cellId: String?) {

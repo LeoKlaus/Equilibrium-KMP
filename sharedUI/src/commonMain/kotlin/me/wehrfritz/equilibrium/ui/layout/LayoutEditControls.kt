@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -79,11 +80,12 @@ fun RowScope.LayoutEditActions(isDefault: Boolean, onReset: () -> Unit, onSave: 
 
 /** Edit-mode controls: grid size of the visible page, position and size of the selected component, and adding or removing components. */
 @Composable
-internal fun LayoutEditPanel(editor: LayoutEditor, layout: Layout, pageIndex: Int, selected: String?, onMessage: (String) -> Unit) {
+internal fun LayoutEditPanel(editor: LayoutEditor, layout: Layout, pageIndex: Int, selected: String?, onAddPage: () -> Unit, onMessage: (String) -> Unit) {
     val catalog by editor.catalog.collectAsState()
     val page = layout.pages.getOrNull(pageIndex) ?: return
     val cell = selected?.let { id -> layout.pages.firstNotNullOfOrNull { p -> p.cells.firstOrNull { it.id == id } } }
     var picking by remember { mutableStateOf(false) }
+    var removingPage by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
@@ -113,6 +115,34 @@ internal fun LayoutEditPanel(editor: LayoutEditor, layout: Layout, pageIndex: In
                 Text("Remove")
             }
         }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+            TextButton(onClick = onAddPage, enabled = editor.canAddPage()) {
+                Icon(Icons.Filled.Add, null, Modifier.padding(end = 4.dp))
+                Text("Add page")
+            }
+            TextButton(
+                onClick = { if (page.cells.isEmpty()) editor.removePage(page.id) else removingPage = true },
+                enabled = layout.pages.size > 1,
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+            ) {
+                Icon(Icons.Filled.Delete, null, Modifier.padding(end = 4.dp))
+                Text("Remove page")
+            }
+        }
+    }
+
+    if (removingPage) {
+        AlertDialog(
+            onDismissRequest = { removingPage = false },
+            title = { Text("Remove page ${pageIndex + 1}?") },
+            text = { Text("Its ${page.cells.size} component${if (page.cells.size == 1) "" else "s"} will be removed too.") },
+            confirmButton = {
+                TextButton(onClick = { removingPage = false; editor.removePage(page.id) }) {
+                    Text("Remove", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = { TextButton(onClick = { removingPage = false }) { Text("Cancel") } },
+        )
     }
 
     if (picking) {

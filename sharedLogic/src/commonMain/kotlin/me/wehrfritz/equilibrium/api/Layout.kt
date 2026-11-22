@@ -57,6 +57,19 @@ fun Layout.withColumns(pageId: String, columns: Int, max: Int): Layout =
 fun Layout.withRows(pageId: String, rows: Int, max: Int): Layout =
     copy(pages = pages.map { if (it.id == pageId) it.copy(rows = rows.coerceIn(it.minRows, max)) else it })
 
+/** Appends an empty page with the grid size of the last one, or null if the layout already has [max] pages. */
+fun Layout.withNewPage(max: Int): Layout? {
+    if (pages.size >= max) return null
+    val used = pages.map { it.id }.toSet()
+    val id = generateSequence(pages.size + 1) { it + 1 }.map { "page-$it" }.first { it !in used }
+    val last = pages.last()
+    return copy(pages = pages + LayoutPage(id, last.columns, last.rows))
+}
+
+/** Drops the page and its cells, or returns null if it is unknown or the only page. */
+fun Layout.withoutPage(pageId: String): Layout? =
+    if (pages.size < 2 || pages.none { it.id == pageId }) null else copy(pages = pages.filterNot { it.id == pageId })
+
 /** An id for a new cell of [type] that no cell in the layout uses yet. */
 fun Layout.newCellId(type: String): String {
     val used = pages.flatMap { page -> page.cells.map { it.id } }.toSet()

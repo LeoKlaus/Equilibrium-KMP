@@ -9,8 +9,10 @@ struct LayoutEditPanel: View {
     let page: LayoutPage
     let pageIndex: Int
     let pageCount: Int
+    let onAddPage: () -> Void
 
     @State private var picking = false
+    @State private var removingPage = false
     @State private var noRoom: String?
 
     var body: some View {
@@ -49,6 +51,16 @@ struct LayoutEditPanel: View {
                     .disabled(model.selected == nil)
                     .frame(maxWidth: .infinity)
             }
+            HStack {
+                Button("Add page", systemImage: "plus.rectangle.on.rectangle", action: onAddPage)
+                    .disabled(!model.canAddPage)
+                    .frame(maxWidth: .infinity)
+                Button("Remove page", systemImage: "rectangle.badge.minus", role: .destructive) {
+                    if page.cells.isEmpty { model.removePage(page) } else { removingPage = true }
+                }
+                .disabled(pageCount < 2)
+                .frame(maxWidth: .infinity)
+            }
         }
         .padding(.horizontal)
         .padding(.vertical, 8)
@@ -62,6 +74,12 @@ struct LayoutEditPanel: View {
                     }
                 }
             }
+        }
+        .alert("Remove page \(pageIndex + 1)?", isPresented: $removingPage) {
+            Button("Remove", role: .destructive) { model.removePage(page) }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Its \(page.cells.count) component\(page.cells.count == 1 ? "" : "s") will be removed too.")
         }
         .alert("Can't add component", isPresented: Binding(get: { noRoom != nil }, set: { if !$0 { noRoom = nil } })) {
         } message: {
