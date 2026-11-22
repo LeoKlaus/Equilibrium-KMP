@@ -74,7 +74,7 @@ private struct PagedLayout: View {
 
     var body: some View {
         let count = layout.pages.count
-        let perScreen = sizeClass == .regular && count > 1 ? 2 : 1
+        let perScreen = sizeClass == .regular && count > 1 && model?.isEditing != true ? 2 : 1
         let current = min(page, max(count - 1, 0))
         let spreads = stride(from: 0, to: count, by: perScreen).map { Array(layout.pages[$0..<min($0 + perScreen, count)]) }
         let spread = Binding(get: { current / perScreen }, set: { page = $0 * perScreen })
