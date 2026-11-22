@@ -37,9 +37,12 @@ struct RemoteLayoutView: View {
             }
         }
         .sheet(item: $editedSlot) { edited in
-            if let model, let component = model.layout?.pages.flatMap(\.cells).first(where: { $0.id == edited.cellId })?.component {
+            if let model, let component = component(of: edited.cellId) {
                 SlotEditSheet(component: component, key: edited.key, groups: commandGroups) { model.setSlot(edited.cellId, edited.key, $0) }
             }
+        }
+        .onChange(of: model?.layout?.pages.flatMap(\.cells).map(\.id)) {
+            if let edited = editedSlot, component(of: edited.cellId) == nil { editedSlot = nil }
         }
         .task {
             let model = self.model ?? makeModel()
@@ -52,6 +55,10 @@ struct RemoteLayoutView: View {
             }
             await observing
         }
+    }
+
+    private func component(of cellId: String) -> LayoutComponent? {
+        model?.layout?.pages.flatMap(\.cells).first { $0.id == cellId }?.component
     }
 
     private func pages(_ layout: SharedLogic.Layout) -> some View {
