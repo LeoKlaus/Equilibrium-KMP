@@ -1,8 +1,7 @@
 import SharedLogic
 import SwiftUI
 
-/// Edit-mode controls: grid size of the visible page, size of the selected component, and adding
-/// or removing components. Ported from the Compose `LayoutEditPanel`.
+/// Edit-mode controls: grid size of the visible page, adding or removing components, and adding or removing pages. Ported from the Compose `LayoutEditPanel`.
 struct LayoutEditPanel: View {
 
     let model: LayoutModel
@@ -32,18 +31,6 @@ struct LayoutEditPanel: View {
                     model.setRows(page, Int(page.rows) + $0)
                 }
             }
-            let cell = model.selectedCell
-            HStack {
-                CountStepper(label: "Width", value: Int(cell?.w ?? 0), canDecrease: model.canResizeSelected(-1, 0), canIncrease: model.canResizeSelected(1, 0)) {
-                    model.resizeSelected($0, 0)
-                }
-                CountStepper(label: "Height", value: Int(cell?.h ?? 0), canDecrease: model.canResizeSelected(0, -1), canIncrease: model.canResizeSelected(0, 1)) {
-                    model.resizeSelected(0, $0)
-                }
-            }
-            // Always laid out, so selecting a component doesn't resize the grid above.
-            .opacity(cell == nil ? 0 : 1)
-            .accessibilityHidden(cell == nil)
             HStack {
                 Button("Add", systemImage: "plus") { picking = true }
                     .frame(maxWidth: .infinity)

@@ -44,7 +44,6 @@ final class LayoutModel {
     func removePage(_ page: LayoutPage) { edit { _ = $0.removePage(pageId: page.id) } }
     var canAddPage: Bool { editor.canAddPage() }
     func removeSelected() { edit { $0.removeSelected() } }
-    func resizeSelected(_ dw: Int, _ dh: Int) { edit { $0.resizeSelected(dw: Int32(dw), dh: Int32(dh)) } }
     func select(_ cellId: String?) { edit { $0.select(cellId: cellId) } }
     func moveSelected(_ dx: Int, _ dy: Int) { edit { $0.moveSelected(dx: Int32(dx), dy: Int32(dy)) } }
 
@@ -52,8 +51,6 @@ final class LayoutModel {
 
     /// The draft with the selected component resized by as much of `dw`, `dh` as is valid, or nil without a selection.
     func resizedSelectedNearest(_ dw: Int, _ dh: Int) -> SharedLogic.Layout? { editor.resizedSelectedNearest(dw: Int32(dw), dh: Int32(dh)) }
-
-    func canResizeSelected(_ dw: Int, _ dh: Int) -> Bool { editor.canResizeSelected(dw: Int32(dw), dh: Int32(dh)) }
 
     /// The draft with the selected component moved by `dx`, `dy` (pushing others aside), or nil if that doesn't fit.
     func movedSelected(_ dx: Int, _ dy: Int) -> SharedLogic.Layout? { editor.movedSelected(dx: Int32(dx), dy: Int32(dy)) }
@@ -64,11 +61,6 @@ final class LayoutModel {
         draft = editor.draft.value
         selected = editor.selected.value
         return result
-    }
-
-    /// The selected component, if it is still in the layout.
-    var selectedCell: LayoutCell? {
-        layout?.pages.lazy.flatMap { $0.cells }.first { $0.id == selected }
     }
 
     /// Mirrors the editor's flows until the calling task is cancelled.

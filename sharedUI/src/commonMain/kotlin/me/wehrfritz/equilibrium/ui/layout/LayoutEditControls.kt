@@ -78,12 +78,11 @@ fun RowScope.LayoutEditActions(isDefault: Boolean, onReset: () -> Unit, onSave: 
     }
 }
 
-/** Edit-mode controls: grid size of the visible page, position and size of the selected component, and adding or removing components. */
+/** Edit-mode controls: grid size of the visible page, adding or removing components, and adding or removing pages. */
 @Composable
 internal fun LayoutEditPanel(editor: LayoutEditor, layout: Layout, pageIndex: Int, selected: String?, onAddPage: () -> Unit, onMessage: (String) -> Unit) {
     val catalog by editor.catalog.collectAsState()
     val page = layout.pages.getOrNull(pageIndex) ?: return
-    val cell = selected?.let { id -> layout.pages.firstNotNullOfOrNull { p -> p.cells.firstOrNull { it.id == id } } }
     var picking by remember { mutableStateOf(false) }
     var removingPage by remember { mutableStateOf(false) }
 
@@ -97,12 +96,6 @@ internal fun LayoutEditPanel(editor: LayoutEditor, layout: Layout, pageIndex: In
             }
             Stepper("Rows$suffix", page.rows, page.rows > page.minRows, page.rows < maxRows) {
                 editor.setRows(page.id, page.rows + it)
-            }
-        }
-        if (cell != null) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                Stepper("Width", cell.w, editor.canResizeSelected(-1, 0), editor.canResizeSelected(1, 0)) { editor.resizeSelected(it, 0) }
-                Stepper("Height", cell.h, editor.canResizeSelected(0, -1), editor.canResizeSelected(0, 1)) { editor.resizeSelected(0, it) }
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
