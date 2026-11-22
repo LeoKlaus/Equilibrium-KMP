@@ -1,5 +1,14 @@
 package me.wehrfritz.equilibrium.ui.layout
 
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.filled.Block
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.draw.clip
+import kotlinx.coroutines.CancellationException
+import me.wehrfritz.equilibrium.api.UserImage
+import me.wehrfritz.equilibrium.ui.LocalEquilibriumSession
+import me.wehrfritz.equilibrium.ui.components.HubGlyph
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -10,6 +19,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -72,6 +83,17 @@ internal fun SlotEditSheet(
     var iconId by remember { mutableStateOf(slot?.iconId) }
     var symbol by remember { mutableStateOf(slot?.symbol) }
     var picking by remember { mutableStateOf(false) }
+    val session = LocalEquilibriumSession.current
+    var images by remember { mutableStateOf<List<UserImage>>(emptyList()) }
+    LaunchedEffect(Unit) {
+        images = try {
+            session.loadImages()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
     val removable = slot != null && (component is LayoutComponent.Dpad || component is LayoutComponent.Rocker || component is LayoutComponent.Transport)
 
     fun apply(command: Int?) {
@@ -121,6 +143,23 @@ internal fun SlotEditSheet(
                         )
                     }
                     item { SheetHeader("Icon") }
+                    if (images.isNotEmpty()) {
+                        item {
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                item {
+                                    ImageChoice(selected = iconId == null && symbol == null, onClick = { iconId = null; symbol = null }) {
+                                        Icon(Icons.Filled.Block, "No icon", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                                items(images, key = { it.id ?: it.hashCode() }) { image ->
+                                    val id = image.id ?: return@items
+                                    ImageChoice(selected = id == iconId, onClick = { iconId = id; symbol = null }) {
+                                        HubGlyph(id, image.filename, 40.dp)
+                                    }
+                                }
+                            }
+                        }
+                    }
                     item {
                         SheetCard {
                             SheetRow("Symbol", onClick = { picking = true }) {
@@ -132,8 +171,16 @@ internal fun SlotEditSheet(
                         }
                     }
                     item {
+                        Column {
+                            Spacer(Modifier.height(12.dp))
+                            HorizontalDivider()
+                            Spacer(Modifier.height(4.dp))
+                            SheetHeader("Command")
+                        }
+                    }
+                    item {
                         SheetCard {
-                            SheetRow("No command", onClick = { apply(null) }) { if (commandId == null) SelectedMark() }
+                            SheetRow("No command",onClick = { apply(null) }) { if (commandId == null) SelectedMark() }
                         }
                     }
                     groups.filter { it.commands.isNotEmpty() }.forEach { group ->
@@ -158,6 +205,20 @@ internal fun SlotEditSheet(
             }
         }
     }
+}
+
+@Composable
+private fun ImageChoice(selected: Boolean, onClick: () -> Unit, content: @Composable () -> Unit) {
+    val shape = RoundedCornerShape(14.dp)
+    Box(
+        Modifier
+            .size(60.dp)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh, shape)
+            .then(if (selected) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, shape) else Modifier)
+            .clip(shape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { content() }
 }
 
 @Composable

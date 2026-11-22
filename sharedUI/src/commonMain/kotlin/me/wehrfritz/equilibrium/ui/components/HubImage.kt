@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import me.wehrfritz.equilibrium.api.UserImage
@@ -76,4 +77,32 @@ fun HubImage(
             )
         } ?: CircularProgressIndicator(Modifier.size((size / 3).dp), strokeWidth = 2.dp)
     }
+}
+
+/** A hub image drawn as-is at [size], for slot icons; draws nothing until it has loaded. */
+@Composable
+fun HubGlyph(id: Int, contentDescription: String?, size: Dp, modifier: Modifier = Modifier) {
+    val session = LocalEquilibriumSession.current
+    var bitmap by remember(id) { mutableStateOf<ImageBitmap?>(null) }
+    val invert = session.settings.invertImagesInDarkMode.collectAsState().value && isSystemInDarkTheme()
+
+    LaunchedEffect(id) {
+        try {
+            bitmap = session.imageBytes(id).decodeToImageBitmap()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            bitmap = null
+        }
+    }
+
+    bitmap?.let {
+        Image(
+            bitmap = it,
+            contentDescription = contentDescription,
+            contentScale = ContentScale.Fit,
+            colorFilter = if (invert) InvertFilter else null,
+            modifier = modifier.size(size),
+        )
+    } ?: Box(modifier.size(size))
 }

@@ -1,5 +1,12 @@
 package me.wehrfritz.equilibrium.ui.layout
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import me.wehrfritz.equilibrium.ui.components.HubGlyph
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Help
@@ -171,3 +178,17 @@ internal fun symbolIcon(key: String): ImageVector? = when (key) {
 
 /** The icon a slot's symbol stands for, if it has one this app knows. */
 internal fun slotIcon(slot: Slot?): ImageVector? = slot?.symbol?.let(::symbolIcon)
+
+/** Whether [slot] draws an icon (hub image or known symbol) instead of its label. */
+internal fun hasSlotIcon(slot: Slot?): Boolean = slot?.iconId != null || slotIcon(slot) != null
+
+/** A slot's hub image if it has one, else its symbol, else [fallback]. */
+@Composable
+internal fun SlotIcon(slot: Slot?, description: String?, size: Dp = 24.dp, modifier: Modifier = Modifier, fallback: ImageVector? = null) {
+    val iconId = slot?.iconId
+    val vector = slotIcon(slot) ?: fallback
+    when {
+        iconId != null -> HubGlyph(iconId, description, size, modifier)
+        vector != null -> Icon(vector, description, modifier.size(size))
+    }
+}
