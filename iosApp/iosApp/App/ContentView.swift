@@ -63,7 +63,7 @@ struct ContentView: View {
         .sheet(isPresented: $showScene) {
             if let scene = session.currentSceneStatus?.currentScene {
                 NavigationStack {
-                    SceneDetailView(scene: scene)
+                    SceneDetailView(scene: scene, allowsEditing: false)
                         .toolbar {
                             ToolbarItem(placement: .cancellationAction) { Button("Close") { showScene = false } }
                         }

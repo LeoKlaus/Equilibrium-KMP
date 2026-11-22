@@ -112,7 +112,7 @@ fun MainScreen() {
         val currentScene = session.currentSceneStatus.collectAsState().value?.currentScene
         if (sceneSheet && currentScene != null) {
             ModalBottomSheet(onDismissRequest = { sceneSheet = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-                SceneDetailScreen(initial = currentScene, onBack = { sceneSheet = false }, onEdit = null, onError = ::toast)
+                SceneDetailScreen(initial = currentScene, onBack = { sceneSheet = false }, onEdit = null, onError = ::toast, allowsEditing = false)
             }
         }
         Box(Modifier.fillMaxSize().padding(insets)) {

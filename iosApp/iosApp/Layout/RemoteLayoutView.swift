@@ -202,7 +202,7 @@ private struct PageGrid: View {
             .foregroundStyle(.white)
             .frame(width: 22, height: 22)
             .background(Circle().fill(Color.accentColor))
-            .padding(7)
+            .padding(9)
             .contentShape(Rectangle())
             .gesture(
                 DragGesture(minimumDistance: 0, coordinateSpace: .global)
@@ -228,6 +228,8 @@ private struct PageGrid: View {
                     }
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+            // Centred just outside the component's corner, so it doesn't cover the slot there.
+            .offset(x: 26, y: 26)
             .accessibilityLabel("Resize")
     }
 

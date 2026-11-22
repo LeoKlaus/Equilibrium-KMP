@@ -11,6 +11,7 @@ struct SceneDetailView: View {
 
     @State private var layout: LayoutModel?
     @State var scene: SharedLogic.Scene
+    var allowsEditing = true
 
     @Sendable
     private func getScene() async {
@@ -98,7 +99,7 @@ struct SceneDetailView: View {
     var body: some View {
         content
             .task(getScene)
-            .layoutEditing(layout, title: scene.name ?? "", detailsLabel: "Edit scene") { CreateSceneView(scene: scene) }
+            .layoutEditing(layout, title: scene.name ?? "", detailsLabel: "Edit scene", editable: allowsEditing) { CreateSceneView(scene: scene) }
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif

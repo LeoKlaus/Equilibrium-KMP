@@ -54,6 +54,7 @@ fun SceneDetailScreen(
     onBack: () -> Unit,
     onEdit: ((Scene) -> Unit)?,
     onError: (String) -> Unit,
+    allowsEditing: Boolean = true,
 ) {
     val session = LocalEquilibriumSession.current
     val scope = rememberCoroutineScope()
@@ -141,11 +142,13 @@ fun SceneDetailScreen(
                             onSave = { run({ editor.save() }, "Couldn't save layout") },
                         )
                     } else {
-                        LayoutEditMenu(
-                            detailsLabel = "Edit scene",
-                            onEditLayout = { run({ editor.startEditing() }, "Couldn't start editing") },
-                            onEditDetails = onEdit?.let { edit -> { edit(scene) } },
-                        )
+                        if (allowsEditing) {
+                            LayoutEditMenu(
+                                detailsLabel = "Edit scene",
+                                onEditLayout = { run({ editor.startEditing() }, "Couldn't start editing") },
+                                onEditDetails = onEdit?.let { edit -> { edit(scene) } },
+                            )
+                        }
                         if (isCurrent && fixes.isNotEmpty()) {
                             IconButton(onClick = { fixMenu = true }) {
                                 Icon(Icons.Filled.Build, contentDescription = "Fix")

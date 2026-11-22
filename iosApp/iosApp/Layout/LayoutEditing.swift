@@ -4,14 +4,15 @@ import EasyErrorHandling
 extension View {
 
     /// Adds the layout editing controls to a detail screen: a pencil menu that starts editing (or
-    /// opens `details`), and cancel / reset / save while a layout is being edited.
+    /// opens `details`; omitted when not `editable`), and cancel / reset / save while a layout is being edited.
     func layoutEditing<Details: View>(
         _ model: LayoutModel?,
         title: String,
         detailsLabel: String,
+        editable: Bool = true,
         @ViewBuilder details: @escaping () -> Details
     ) -> some View {
-        modifier(LayoutEditing(model: model, title: title, detailsLabel: detailsLabel, details: details))
+        modifier(LayoutEditing(model: model, title: title, detailsLabel: detailsLabel, editable: editable, details: details))
     }
 }
 
@@ -20,6 +21,7 @@ private struct LayoutEditing<Details: View>: ViewModifier {
     let model: LayoutModel?
     let title: String
     let detailsLabel: String
+    let editable: Bool
     @ViewBuilder let details: () -> Details
 
     @State private var showDetails = false
@@ -64,7 +66,7 @@ private struct LayoutEditing<Details: View>: ViewModifier {
                         Button { run("saving layout") { try await $0.save() } } label: { Image(systemName: "checkmark") }
                             .accessibilityLabel("Save")
                     }
-                } else {
+                } else if editable {
                     ToolbarItem(placement: .primaryAction) {
                         Menu {
                             Button("Edit layout", systemImage: "rectangle.3.group") { run("starting layout editing") { try await $0.startEditing() } }

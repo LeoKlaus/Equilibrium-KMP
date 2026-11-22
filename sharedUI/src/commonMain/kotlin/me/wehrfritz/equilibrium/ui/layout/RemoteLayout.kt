@@ -57,6 +57,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -73,6 +74,10 @@ import me.wehrfritz.equilibrium.api.slot
 import me.wehrfritz.equilibrium.hub.LayoutEditor
 
 private val GridGap = 8.dp
+
+/** The resize grip's touch size, and how far its centre sits outside the component's corner. */
+private val ResizeGripSize = 40.dp
+private val ResizeGripOutset = 6.dp
 private val GridPadding = 16.dp
 private val MaxCellSize = 80.dp
 
@@ -216,6 +221,11 @@ private fun PageGrid(
         val slotColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
         var dragOffset by remember { mutableStateOf<Offset?>(null) }
         var resizeOffset by remember { mutableStateOf<Offset?>(null) }
+        val step = cellSize + GridGap
+        val stepPx = with(LocalDensity.current) { step.toPx() }
+        val resizeShift = resizeOffset?.let { (it.x / stepPx).roundToInt() to (it.y / stepPx).roundToInt() }
+        val resized = resizeShift?.let { (dw, dh) -> editor.resizedSelectedNearest(dw, dh) }
+            ?.pages?.firstOrNull { it.id == page.id }?.cells?.firstOrNull { it.id == selected }
 
         Box(
             Modifier
@@ -224,15 +234,9 @@ private fun PageGrid(
                 .drawBehind { if (editing) drawGridSlots(page.columns, page.rows, cellSize.toPx(), GridGap.toPx(), slotColor) }
                 .pointerInput(editing) { if (editing) detectTapGestures { editor.select(null) } },
         ) {
-            val step = cellSize + GridGap
-            val stepPx = with(LocalDensity.current) { step.toPx() }
             val shift = dragOffset?.let { (it.x / stepPx).roundToInt() to (it.y / stepPx).roundToInt() }
             val preview = shift?.let { (dx, dy) -> editor.movedSelected(dx, dy) }
                 ?.pages?.firstOrNull { it.id == page.id }?.cells?.associateBy { it.id }
-
-            val resizeShift = resizeOffset?.let { (it.x / stepPx).roundToInt() to (it.y / stepPx).roundToInt() }
-            val resized = resizeShift?.let { (dw, dh) -> editor.resizedSelectedNearest(dw, dh) }
-                ?.pages?.firstOrNull { it.id == page.id }?.cells?.firstOrNull { it.id == selected }
 
             page.cells.forEach { cell ->
                 key(cell.id) {
@@ -265,20 +269,29 @@ private fun PageGrid(
                         if (editing && cell.id == selected) {
                             val color = if (dragged && preview == null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
                             Box(Modifier.fillMaxSize().border(2.dp, color, RoundedCornerShape(14.dp)))
-                            ResizeHandle(
-                                Modifier.align(Alignment.BottomEnd),
-                                onStart = { resizeOffset = Offset.Zero },
-                                onDrag = { resizeOffset = resizeOffset?.plus(it) },
-                                onEnd = {
-                                    resizeShift?.let { (dw, dh) -> editor.resizeSelectedNearest(dw, dh) }
-                                    resizeOffset = null
-                                },
-                                onCancel = { resizeOffset = null },
-                            )
                         }
                     }
                 }
             }
+        }
+        // A sibling of the grid rather than a child of the cell, so it can sit outside the cell's corner and still get touches.
+        val grip = page.cells.firstOrNull { it.id == selected }?.takeIf { editing && dragOffset == null }
+        if (grip != null) {
+            val shown = resized ?: grip
+            val origin = DpOffset((maxWidth - cellSize.span(page.columns)) / 2, (maxHeight - cellSize.span(page.rows)) / 2)
+            ResizeHandle(
+                Modifier.offset(
+                    origin.x + step * shown.x + cellSize.span(shown.w) - ResizeGripSize / 2 + ResizeGripOutset,
+                    origin.y + step * shown.y + cellSize.span(shown.h) - ResizeGripSize / 2 + ResizeGripOutset,
+                ),
+                onStart = { resizeOffset = Offset.Zero },
+                onDrag = { resizeOffset = resizeOffset?.plus(it) },
+                onEnd = {
+                    resizeShift?.let { (dw, dh) -> editor.resizeSelectedNearest(dw, dh) }
+                    resizeOffset = null
+                },
+                onCancel = { resizeOffset = null },
+            )
         }
     }
 }
@@ -293,18 +306,17 @@ private fun ResizeHandle(modifier: Modifier, onStart: () -> Unit, onDrag: (Offse
 
     Box(
         modifier
-            .padding(2.dp)
-            .size(36.dp)
+            .size(ResizeGripSize)
             .pointerInput(Unit) {
                 detectDragGestures(onDragStart = { start() }, onDragEnd = { end() }, onDragCancel = { cancel() }) { change, amount ->
                     change.consume()
                     drag(amount)
                 }
             },
-        contentAlignment = Alignment.BottomEnd,
+        contentAlignment = Alignment.Center,
     ) {
         Box(
-            Modifier.padding(4.dp).size(22.dp).background(MaterialTheme.colorScheme.primary, CircleShape),
+            Modifier.size(22.dp).background(MaterialTheme.colorScheme.primary, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             Icon(Icons.Filled.OpenInFull, "Resize", Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onPrimary)
