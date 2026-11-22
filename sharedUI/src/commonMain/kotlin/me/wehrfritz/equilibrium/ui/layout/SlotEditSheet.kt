@@ -9,6 +9,11 @@ import kotlinx.coroutines.CancellationException
 import me.wehrfritz.equilibrium.api.UserImage
 import me.wehrfritz.equilibrium.ui.LocalEquilibriumSession
 import me.wehrfritz.equilibrium.ui.components.HubGlyph
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import me.wehrfritz.equilibrium.ui.components.rememberImagePicker
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -84,7 +89,27 @@ internal fun SlotEditSheet(
     var symbol by remember { mutableStateOf(slot?.symbol) }
     var picking by remember { mutableStateOf(false) }
     val session = LocalEquilibriumSession.current
+    val scope = rememberCoroutineScope()
     var images by remember { mutableStateOf<List<UserImage>>(emptyList()) }
+    var uploading by remember { mutableStateOf(false) }
+    var uploadError by remember { mutableStateOf<String?>(null) }
+    val pickImage = rememberImagePicker { picked ->
+        scope.launch {
+            uploading = true
+            try {
+                val image = session.uploadImage(picked)
+                images = images + image
+                iconId = image.id
+                symbol = null
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                uploadError = "Couldn't upload image: ${e.message ?: e::class.simpleName}"
+            } finally {
+                uploading = false
+            }
+        }
+    }
     LaunchedEffect(Unit) {
         images = try {
             session.loadImages()
@@ -143,22 +168,31 @@ internal fun SlotEditSheet(
                         )
                     }
                     item { SheetHeader("Icon") }
-                    if (images.isNotEmpty()) {
-                        item {
-                            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                item {
-                                    ImageChoice(selected = iconId == null && symbol == null, onClick = { iconId = null; symbol = null }) {
-                                        Icon(Icons.Filled.Block, "No icon", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    }
+                    item {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            item {
+                                ImageChoice(selected = iconId == null && symbol == null, onClick = { iconId = null; symbol = null }) {
+                                    Icon(Icons.Filled.Block, "No icon", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
-                                items(images, key = { it.id ?: it.hashCode() }) { image ->
-                                    val id = image.id ?: return@items
-                                    ImageChoice(selected = id == iconId, onClick = { iconId = id; symbol = null }) {
-                                        HubGlyph(id, image.filename, 40.dp)
+                            }
+                            if (pickImage != null) {
+                                item {
+                                    ImageChoice(selected = false, onClick = { if (!uploading) pickImage() }) {
+                                        if (uploading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                                        else Icon(Icons.Filled.Add, "Upload icon", tint = MaterialTheme.colorScheme.primary)
                                     }
                                 }
                             }
+                            items(images, key = { it.id ?: it.hashCode() }) { image ->
+                                val id = image.id ?: return@items
+                                ImageChoice(selected = id == iconId, onClick = { iconId = id; symbol = null }) {
+                                    HubGlyph(id, image.filename, 40.dp)
+                                }
+                            }
                         }
+                    }
+                    uploadError?.let { message ->
+                        item { Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                     }
                     item {
                         SheetCard {

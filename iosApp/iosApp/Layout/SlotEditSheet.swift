@@ -59,7 +59,7 @@ struct SlotEditSheet: View {
                     TextField("Label", text: $label, prompt: Text("Command name"))
                 }
                 Section("Icon") {
-                    if !icons.isEmpty { iconPicker }
+                    iconPicker
                     NavigationLink {
                         SymbolPicker(selection: $symbol) { iconId = nil }
                     } label: {
@@ -113,6 +113,17 @@ struct SlotEditSheet: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 12) {
                 iconChoice(selected: iconId == nil && symbol == nil, id: nil) { Image(systemName: "nosign").foregroundStyle(.secondary) }
+                ImageUploadMenu { image in
+                    icons.append(image)
+                    iconId = image.id
+                    symbol = nil
+                } label: {
+                    Image(systemName: "plus")
+                        .foregroundStyle(.tint)
+                        .frame(width: 48, height: 48)
+                        .background(RoundedRectangle(cornerRadius: 10).fill(.quinary))
+                }
+                .accessibilityLabel("Upload icon")
                 ForEach(icons, id: \.id) { icon in
                     iconChoice(selected: icon.id == iconId, id: icon.id) { ImageView(image: icon).padding(6) }
                 }
