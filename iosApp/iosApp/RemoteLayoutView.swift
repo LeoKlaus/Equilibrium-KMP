@@ -154,7 +154,12 @@ private struct PageGrid: View {
         }
         .onGeometryChange(for: CGFloat.self) { ($0.size.width + gridGap) / CGFloat(page.columns) } action: { step = $0 }
         .onChange(of: touching) { _, touching in
-            if !touching { Task { endDrag(commit: false) } }
+            if !touching {
+                Task {
+                    endDrag(commit: false)
+                    moving = false
+                }
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
