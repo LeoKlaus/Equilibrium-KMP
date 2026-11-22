@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import me.wehrfritz.equilibrium.api.Command
 import me.wehrfritz.equilibrium.api.LayoutComponent
+import me.wehrfritz.equilibrium.api.hasRoom
 import me.wehrfritz.equilibrium.api.RemoteButton
 import me.wehrfritz.equilibrium.api.Slot
 
@@ -135,12 +136,12 @@ private fun SlotLabel(text: String, textSize: TextUnit, maxLines: Int = 1) {
 }
 
 @Composable
-internal fun RockerView(rocker: LayoutComponent.Rocker, actions: SlotActions, textSize: TextUnit, modifier: Modifier = Modifier) {
+internal fun RockerView(rocker: LayoutComponent.Rocker, rows: Int, actions: SlotActions, textSize: TextUnit, modifier: Modifier = Modifier) {
     Surface(modifier, shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.secondaryContainer) {
         Column(Modifier.fillMaxSize()) {
             RockerSegment("plus", rocker.plus, actions, Modifier.weight(1f)) { Icon(Icons.Filled.Add, "Up") }
             val center = rocker.center
-            if (center != null || actions.editing) {
+            if (center != null || (actions.editing && rocker.hasRoom(1, rows))) {
                 RockerSegment("center", center, actions, Modifier.weight(1f)) {
                     if (center != null) SlotLabel(actions.label(center), textSize) else Icon(Icons.Filled.Add, null)
                 }
@@ -245,8 +246,8 @@ private fun <T : Any> ButtonGrid(items: List<T?>, columns: Int, modifier: Modifi
 }
 
 @Composable
-internal fun TransportView(transport: LayoutComponent.Transport, rows: Int, actions: SlotActions, textSize: TextUnit, modifier: Modifier = Modifier) {
-    val indices = transport.buttons.indices.toList() + if (actions.editing) listOf(transport.buttons.size) else emptyList()
+internal fun TransportView(transport: LayoutComponent.Transport, columns: Int, rows: Int, actions: SlotActions, textSize: TextUnit, modifier: Modifier = Modifier) {
+    val indices = transport.buttons.indices.toList() + if (actions.editing && transport.hasRoom(columns, rows)) listOf(transport.buttons.size) else emptyList()
     val perRow = (indices.size + rows - 1) / rows
     ButtonGrid(indices, perRow.coerceAtLeast(1), modifier) { index, buttonModifier ->
         val slot = transport.buttons.getOrNull(index)

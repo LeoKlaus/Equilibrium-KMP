@@ -303,9 +303,9 @@ private fun CellContent(cell: LayoutCell, actions: SlotActions, textSize: TextUn
     val modifier = Modifier.fillMaxSize()
     when (val component = cell.component) {
         is LayoutComponent.Button -> SlotButton(component.slot, "slot", actions, textSize, modifier)
-        is LayoutComponent.Rocker -> RockerView(component, actions, textSize, modifier)
+        is LayoutComponent.Rocker -> RockerView(component, cell.h, actions, textSize, modifier)
         is LayoutComponent.Dpad -> DpadView(component, actions, textSize, modifier)
-        is LayoutComponent.Transport -> TransportView(component, cell.h, actions, textSize, modifier)
+        is LayoutComponent.Transport -> TransportView(component, cell.w, cell.h, actions, textSize, modifier)
         is LayoutComponent.Colors -> ColorsView(component, actions, modifier)
         is LayoutComponent.Numpad -> NumpadView(component, actions, textSize, modifier)
         else -> OutlinedCard(modifier) {

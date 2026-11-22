@@ -103,11 +103,32 @@ fun Layout.withComponent(pageId: String, component: LayoutComponent, w: Int, h: 
     return copy(pages = pages.map { if (it.id == pageId) it.copy(cells = it.cells + cell) else it })
 }
 
-/** Applies [change] to the cell, or returns null if the changed cell wouldn't be valid. */
+/** How many controls the component currently holds, for those that are limited by their size (transports and rockers). */
+val LayoutComponent.slotCount: Int
+    get() = when (this) {
+        is LayoutComponent.Transport -> buttons.size
+        is LayoutComponent.Rocker -> 2 + if (center != null) 1 else 0
+        else -> 0
+    }
+
+/** How many controls a [w] x [h] cell has room for: a transport's buttons fill its grid, a rocker's controls one row each. */
+fun LayoutComponent.capacity(w: Int, h: Int): Int = when (this) {
+    is LayoutComponent.Transport -> w * h
+    is LayoutComponent.Rocker -> h
+    else -> Int.MAX_VALUE
+}
+
+/** Whether another control can be added to the component in a [w] x [h] cell. */
+fun LayoutComponent.hasRoom(w: Int, h: Int): Boolean = slotCount < capacity(w, h)
+
+/** Applies [change] to the cell, or returns null if the changed cell wouldn't be valid or would hold fewer controls than it has. */
 fun Layout.withCellChanged(cellId: String, limits: ComponentInfo?, change: (LayoutCell) -> LayoutCell): Layout? {
     val page = pages.firstOrNull { page -> page.cells.any { it.id == cellId } } ?: return null
-    val changed = change(page.cells.first { it.id == cellId })
+    val original = page.cells.first { it.id == cellId }
+    val changed = change(original)
     if (!page.accepts(changed, limits)) return null
+    val capacity = changed.component.capacity(changed.w, changed.h)
+    if (changed.component.slotCount > capacity && capacity < original.component.capacity(original.w, original.h)) return null
 
     return copy(pages = pages.map { p -> if (p === page) p.copy(cells = p.cells.map { if (it.id == cellId) changed else it }) else p })
 }
@@ -190,8 +211,20 @@ fun LayoutComponent.withSlot(key: String, slot: Slot?): LayoutComponent = when (
     is LayoutComponent.Unknown -> this
 }
 
+/** Sets or removes a slot; a change that would give a transport or rocker more controls than its size has room for is ignored. */
 fun Layout.withSlot(cellId: String, key: String, slot: Slot?): Layout =
-    copy(pages = pages.map { page -> page.copy(cells = page.cells.map { if (it.id == cellId) it.copy(component = it.component.withSlot(key, slot)) else it }) })
+    copy(
+        pages = pages.map { page ->
+            page.copy(
+                cells = page.cells.map { cell ->
+                    if (cell.id != cellId) return@map cell
+                    val changed = cell.component.withSlot(key, slot)
+                    val overflows = changed.slotCount > cell.component.slotCount && !cell.component.hasRoom(cell.w, cell.h)
+                    if (overflows) cell else cell.copy(component = changed)
+                },
+            )
+        },
+    )
 
 /** What a button-like element triggers, with optional presentation overrides. */
 @Serializable

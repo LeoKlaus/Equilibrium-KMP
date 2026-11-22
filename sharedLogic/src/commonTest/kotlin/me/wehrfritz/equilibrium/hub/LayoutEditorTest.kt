@@ -284,4 +284,64 @@ class LayoutEditorTest {
 
         assertEquals("b", editor.selected.value)
     }
+
+    private val withRows = Layout(
+        pages = listOf(
+            LayoutPage(
+                "p1", columns = 6, rows = 6,
+                cells = listOf(
+                    LayoutCell("t", 0, 0, 3, 1, LayoutComponent.Transport(listOf(Slot(1), Slot(2), Slot(3)))),
+                    LayoutCell("r", 4, 0, 1, 2, LayoutComponent.Rocker(plus = Slot(1), minus = Slot(2))),
+                ),
+            ),
+        ),
+    )
+
+    private suspend fun editingRows() = LayoutEditor(
+        fetch = { LayoutResponse(isDefault = false, layout = withRows) },
+        persist = { LayoutResponse(isDefault = false, layout = it) },
+        discard = { LayoutResponse(isDefault = true, layout = default) },
+        fetchCatalog = { catalog },
+    ).also { it.load(); it.startEditing() }
+
+    @Test
+    fun aTransportCannotShrinkBelowItsButtons() = runTest {
+        val editor = editingRows()
+        editor.select("t")
+
+        assertEquals(false, editor.canResizeSelected(-1, 0)) // 2x1 holds only 2 of 3
+        assertEquals(true, editor.canResizeSelected(0, 1))
+    }
+
+    @Test
+    fun aTransportTakesNoMoreButtonsThanItsSize() = runTest {
+        val editor = editingRows()
+
+        editor.setSlot("t", "3", Slot(4)) // 3x1 is full
+        assertEquals(3, (editor.draft.value!!.pages[0].cells[0].component as LayoutComponent.Transport).buttons.size)
+
+        editor.select("t")
+        editor.resizeSelected(0, 1)
+        editor.setSlot("t", "3", Slot(4))
+        assertEquals(4, (editor.draft.value!!.pages[0].cells[0].component as LayoutComponent.Transport).buttons.size)
+
+        editor.setSlot("t", "0", Slot(9)) // replacing is always fine
+        editor.setSlot("t", "0", null)
+        assertEquals(3, (editor.draft.value!!.pages[0].cells[0].component as LayoutComponent.Transport).buttons.size)
+    }
+
+    @Test
+    fun aRockerNeedsOneRowPerControl() = runTest {
+        val editor = editingRows()
+
+        editor.setSlot("r", "center", Slot(3)) // 2 rows hold only plus and minus
+        assertNull((editor.draft.value!!.pages[0].cells[1].component as LayoutComponent.Rocker).center)
+
+        editor.select("r")
+        editor.resizeSelected(0, 1)
+        editor.setSlot("r", "center", Slot(3))
+        assertNotNull((editor.draft.value!!.pages[0].cells[1].component as LayoutComponent.Rocker).center)
+
+        assertEquals(false, editor.canResizeSelected(0, -1)) // 3 controls need 3 rows
+    }
 }

@@ -13,7 +13,7 @@ struct LayoutCellView: View {
         switch onEnum(of: cell.component) {
         case .button(let button): SlotButton(slot: button.slot, actions: actions)
         case .dpad(let dpad): DpadView(dpad: dpad, actions: actions)
-        case .rocker(let rocker): RockerView(rocker: rocker, actions: actions)
+        case .rocker(let rocker): RockerView(rocker: rocker, rows: Int(cell.h), actions: actions)
         case .transport(let transport): TransportView(transport: transport, columns: Int(cell.w), rows: Int(cell.h), actions: actions)
         case .numpad(let numpad): NumpadView(numpad: numpad, actions: actions)
         case .colors(let colors): ColorsView(colors: colors, actions: actions)
@@ -127,12 +127,13 @@ struct RockerView: View {
     @Environment(\.colorScheme) var colorScheme
 
     let rocker: LayoutComponent.Rocker
+    let rows: Int
     let actions: SlotActions
 
     var body: some View {
         VStack(spacing: 0) {
             segment(rocker.plus, "plus") { Image(systemName: "plus") }
-            if rocker.center != nil || actions.editing {
+            if rocker.center != nil || (actions.editing && rocker.hasRoom(w: 1, h: Int32(rows))) {
                 segment(rocker.center, "center") { SlotLabel(slot: rocker.center, actions: actions) }
             }
             segment(rocker.minus, "minus") { Image(systemName: "minus") }
@@ -160,7 +161,7 @@ struct TransportView: View {
     let actions: SlotActions
 
     var body: some View {
-        let canAdd = actions.editing && transport.buttons.count < columns * rows
+        let canAdd = actions.editing && transport.hasRoom(w: Int32(columns), h: Int32(rows))
         let indices = Array(0..<transport.buttons.count + (canAdd ? 1 : 0))
         ButtonGrid(items: indices, columns: max(1, (indices.count + rows - 1) / max(rows, 1))) { index in
             let slot = transport.buttons[safe: index]
@@ -238,7 +239,7 @@ struct ColorsView: View {
         VStack(spacing: 24) {
             DpadView(dpad: LayoutComponent.Dpad(up: slot(""), down: slot(""), left: slot(""), right: slot(""), select: slot("Select"), topLeft: slot("Menu"), topRight: nil, bottomLeft: slot("Home"), bottomRight: slot("Back")), actions: none)
                 .frame(width: 240, height: 240)
-            RockerView(rocker: LayoutComponent.Rocker(plus: slot(""), minus: slot(""), center: slot("Mute")), actions: none)
+            RockerView(rocker: LayoutComponent.Rocker(plus: slot(""), minus: slot(""), center: slot("Mute")), rows: 3, actions: none)
                 .frame(width: 70, height: 200)
             TransportView(transport: LayoutComponent.Transport(buttons: [slot("<<"), slot("Play"), slot(">>")]), columns: 3, rows: 1, actions: none)
                 .frame(height: 56)
