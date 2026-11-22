@@ -1,5 +1,6 @@
 import SharedLogic
 import SwiftUI
+import EasyErrorHandling
 
 /// Resolves layout slots to the commands they trigger. Ported from the Compose `SlotActions`.
 struct SlotActions {
@@ -58,11 +59,9 @@ struct SlotControl<Label: View>: View {
     let actions: SlotActions
     @ViewBuilder let label: () -> Label
 
-    @State private var presses = 0
-
     var body: some View {
         Button {
-            presses += 1
+            ImpactGenerator.shared.impactOccured(style: .medium)
             actions.press(key, slot)
         } label: {
             label().frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
@@ -74,7 +73,6 @@ struct SlotControl<Label: View>: View {
                 RoundedRectangle(cornerRadius: 14).strokeBorder(.red, lineWidth: 1.5).allowsHitTesting(false)
             }
         }
-        .sensoryFeedback(.impact(weight: .light), trigger: presses)
     }
 }
 

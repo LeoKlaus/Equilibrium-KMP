@@ -121,6 +121,7 @@ private struct PageGrid: View {
     @State private var target = (dx: 0, dy: 0)
     @State private var preview: LayoutPage?
     @State private var moving = false
+    @GestureState private var touching = false
 
     private var editing: Bool { model?.isEditing == true }
 
@@ -152,6 +153,9 @@ private struct PageGrid: View {
             }
         }
         .onGeometryChange(for: CGFloat.self) { ($0.size.width + gridGap) / CGFloat(page.columns) } action: { step = $0 }
+        .onChange(of: touching) { _, touching in
+            if !touching { Task { endDrag(commit: false) } }
+        }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
@@ -172,6 +176,7 @@ private struct PageGrid: View {
     /// Touching selects, dragging moves.
     private func dragGesture(_ cell: LayoutCell) -> some Gesture {
         DragGesture(minimumDistance: 0, coordinateSpace: .global)
+            .updating($touching) { _, touching, _ in touching = true }
             .onChanged { value in
                 if model?.selected != cell.id { model?.select(cell.id) }
                 guard drag != nil || hypot(value.translation.width, value.translation.height) > 4 else {
@@ -187,17 +192,19 @@ private struct PageGrid: View {
                     preview = model?.movedSelected(moved.dx, moved.dy)?.pages.first { $0.id == page.id }
                 }
             }
-            .onEnded { _ in
-                guard drag != nil else { return }
-                var transaction = Transaction()
-                transaction.disablesAnimations = true
-                withTransaction(transaction) {
-                    model?.moveSelected(target.dx, target.dy)
-                    drag = nil
-                    target = (0, 0)
-                    preview = nil
-                }
-            }
+            .onEnded { _ in endDrag(commit: true) }
+    }
+
+    private func endDrag(commit: Bool) {
+        guard drag != nil else { return }
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) {
+            if commit { model?.moveSelected(target.dx, target.dy) }
+            drag = nil
+            target = (0, 0)
+            preview = nil
+        }
     }
 
     private func shift(_ translation: CGSize) -> (dx: Int, dy: Int) {
