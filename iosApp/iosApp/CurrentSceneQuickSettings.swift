@@ -3,12 +3,13 @@ import SwiftUI
 import EasyErrorHandling
 
 /// Ported from `SubViews/CurrentSceneQuickSettings.swift`. Renders nothing when no
-/// scene is active. (Scene icon + tap-to-open-detail are TODO — need `ImageView` /
-/// `SceneDetailView`.)
+/// scene is active. Tapping the scene name calls `onOpen`. (The scene icon is still TODO.)
 struct CurrentSceneQuickSettings: View {
 
     @Environment(HubSession.self) private var session
     @EnvironmentObject private var errorHandler: ErrorHandler
+
+    var onOpen: () -> Void = {}
 
     private func stopScene() {
         Task {
@@ -39,16 +40,19 @@ struct CurrentSceneQuickSettings: View {
                 }
             default:
                 HStack {
-                    if let name = scene.name {
-                        Text(name)
+                    Button(action: onOpen) {
+                        HStack {
+                            Text(scene.name ?? "")
+                            Spacer()
+                        }
+                        .contentShape(.rect)
                     }
-                    Spacer()
+                    .buttonStyle(.plain)
                     Button(action: stopScene) {
                         Label("Stop \(scene.name ?? "scene")", systemImage: "power")
                             .foregroundStyle(.red)
                     }
                 }
-                .contentShape(.rect)
                 .padding(.horizontal)
             }
         }

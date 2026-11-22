@@ -9,6 +9,8 @@ struct ContentView: View {
     @Environment(HubSession.self) private var session
     @EnvironmentObject private var errorHandler: ErrorHandler
 
+    @State private var showScene = false
+
     var body: some View {
         Group {
             if #available(iOS 26.1, macOS 26.1, *) {
@@ -19,12 +21,12 @@ struct ContentView: View {
                 }
                 #if os(iOS)
                 .tabViewBottomAccessory(isEnabled: session.currentSceneStatus?.currentScene != nil) {
-                    CurrentSceneQuickSettings()
+                    CurrentSceneQuickSettings { showScene = true }
                 }
                 #else
                 .tabViewStyle(.sidebarAdaptable)
                 .overlay(alignment: .bottom) {
-                    CurrentSceneQuickSettings()
+                    CurrentSceneQuickSettings { showScene = true }
                         .padding(.vertical)
                         .background(.thinMaterial)
                         .clipShape(RoundedRectangle(cornerRadius: 10))
@@ -45,7 +47,7 @@ struct ContentView: View {
                         .tabItem { Label("Settings", systemImage: "gear") }
                 }
                 .overlay(alignment: .bottom) {
-                    CurrentSceneQuickSettings()
+                    CurrentSceneQuickSettings { showScene = true }
                         .padding(.vertical)
                         .background(.thinMaterial)
                         .clipShape(RoundedRectangle(cornerRadius: 10))
@@ -58,6 +60,20 @@ struct ContentView: View {
             }
         }
         .animation(.default, value: session.currentSceneStatus?.currentScene != nil)
+        .sheet(isPresented: $showScene) {
+            if let scene = session.currentSceneStatus?.currentScene {
+                NavigationStack {
+                    SceneDetailView(scene: scene)
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) { Button("Close") { showScene = false } }
+                        }
+                }
+                .presentationDetents([.medium, .large])
+            }
+        }
+        .onChange(of: session.currentSceneStatus?.currentScene == nil) { _, none in
+            if none { showScene = false }
+        }
         .task(id: session.currentHub?.id) {
             do {
                 try await session.connectToStatusWebsocket()
