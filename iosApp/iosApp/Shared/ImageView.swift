@@ -12,14 +12,17 @@ struct ImageView: View {
 
     @AppStorage("invertImagesInDarkMode") private var invertImagesInDarkMode = true
 
-    let image: UserImage
+    let id: Int32?
+
+    init(image: UserImage) { id = image.id?.int32Value }
+    init(id: Int32) { self.id = id }
 
     @State private var data: Data?
 
     @Sendable private func load() async {
-        guard let id = image.id else { return }
+        guard let id else { return }
         do {
-            data = try await session.imageData(id.int32Value)
+            data = try await session.imageData(id)
         } catch {
             errorHandler.handle(error, while: "getting image data")
         }

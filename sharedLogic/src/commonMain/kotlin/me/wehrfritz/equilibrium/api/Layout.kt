@@ -186,6 +186,8 @@ data class Slot(
     @SerialName("command_id") val commandId: Int? = null,
     val label: String? = null,
     @SerialName("icon_id") val iconId: Int? = null,
+    /** The key of a [SlotSymbol], drawn when there is no [iconId]. */
+    val symbol: String? = null,
 )
 
 /**

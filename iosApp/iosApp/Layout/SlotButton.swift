@@ -58,14 +58,34 @@ struct SlotControl<Label: View>: View {
     let key: String
     let actions: SlotActions
     var outline = AnyShape(RoundedRectangle(cornerRadius: 14))
+    /// Whether a slot's icon or symbol takes the place of the label; off for controls that are their own picture.
+    var showsIcon = true
     @ViewBuilder let label: () -> Label
+
+    @ViewBuilder
+    private var content: some View {
+        if showsIcon, let iconId = slot?.iconId {
+            ImageView(id: iconId.int32Value)
+                .frame(maxWidth: 32, maxHeight: 32)
+                .accessibilityLabel(slot.map(actions.label) ?? "")
+        } else if showsIcon, let symbol = SlotSymbols.shared.find(key: slot?.symbol) {
+            Image(systemName: symbol.sfSymbol)
+                .resizable()
+                .scaledToFit()
+                .frame(maxWidth: 24, maxHeight: 24)
+                .foregroundStyle(.tint)
+                .accessibilityLabel(slot.map(actions.label) ?? symbol.label)
+        } else {
+            label()
+        }
+    }
 
     var body: some View {
         Button {
             ImpactGenerator.shared.impactOccured(style: .medium)
             actions.press(key, slot)
         } label: {
-            label().frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
+            content.frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
         }
         .disabled(!actions.isEnabled(slot))
         .opacity(actions.editing && slot == nil ? 0.3 : 1)
@@ -124,7 +144,7 @@ struct SlotText: View {
 }
 
 #Preview {
-    SlotButton(slot: Slot(commandId: nil, label: "Menu", iconId: nil), actions: SlotActions(commands: [], onCommand: { _ in }))
+    SlotButton(slot: Slot(commandId: nil, label: "Menu", iconId: nil, symbol: nil), actions: SlotActions(commands: [], onCommand: { _ in }))
         .frame(width: 90, height: 90)
         .padding()
 }

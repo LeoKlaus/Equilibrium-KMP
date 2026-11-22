@@ -114,8 +114,15 @@ internal fun SlotButton(
         contentPadding = PaddingValues(4.dp),
         modifier = modifier.unassignedMarker(actions, slot, ButtonShape),
     ) {
-        SlotLabel(actions.label(slot), textSize, maxLines)
+        SlotContent(slot, actions, textSize, maxLines)
     }
+}
+
+/** A slot's symbol if it has one, else its label. */
+@Composable
+private fun SlotContent(slot: Slot, actions: SlotActions, textSize: TextUnit, maxLines: Int = 1) {
+    val icon = slotIcon(slot)
+    if (icon != null) Icon(icon, actions.label(slot), Modifier.size(textSize.value.dp * 1.8f)) else SlotLabel(actions.label(slot), textSize, maxLines)
 }
 
 @Composable
@@ -153,7 +160,8 @@ private fun RockerSegment(key: String, slot: Slot?, actions: SlotActions, modifi
             .clickable(enabled = actions.isEnabled(slot)) { actions.press(key, slot) },
         contentAlignment = Alignment.Center,
     ) {
-        if (slot != null) content() else if (actions.editing) Box(Modifier.alpha(0.3f)) { content() }
+        val icon = slotIcon(slot)
+        if (icon != null) Icon(icon, slot?.let(actions::label)) else if (slot != null) content() else if (actions.editing) Box(Modifier.alpha(0.3f)) { content() }
     }
 }
 
@@ -188,7 +196,7 @@ internal fun DpadView(dpad: LayoutComponent.Dpad, actions: SlotActions, textSize
                             color = MaterialTheme.colorScheme.primaryContainer,
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                if (select != null) SlotLabel(actions.label(select), textSize) else Icon(Icons.Filled.Add, null, Modifier.alpha(0.5f))
+                                if (select != null) SlotContent(select, actions, textSize) else Icon(Icons.Filled.Add, null, Modifier.alpha(0.5f))
                             }
                         }
                     }
@@ -210,7 +218,7 @@ private fun DpadArrow(key: String, slot: Slot?, icon: ImageVector, description: 
         enabled = actions.isEnabled(slot),
         modifier = modifier.size(size).unassignedMarker(actions, slot, CircleShape),
     ) {
-        Icon(icon, description, Modifier.size(size).alpha(if (slot == null) 0.3f else 1f))
+        Icon(slotIcon(slot) ?: icon, description, Modifier.size(size).alpha(if (slot == null) 0.3f else 1f))
     }
 }
 
@@ -255,7 +263,7 @@ internal fun TransportView(transport: LayoutComponent.Transport, rows: Int, acti
             contentPadding = PaddingValues(0.dp),
             modifier = buttonModifier.unassignedMarker(actions, slot, ButtonShape),
         ) {
-            val icons = if (slot.label == null) transportIcons(actions.button(slot)) else emptyList()
+            val icons = slotIcon(slot)?.let(::listOf) ?: if (slot.label == null) transportIcons(actions.button(slot)) else emptyList()
             if (icons.isEmpty()) SlotLabel(actions.label(slot), textSize)
             icons.forEach { Icon(it, actions.label(slot), Modifier.size(textSize.value.dp * 1.8f)) }
         }
@@ -304,7 +312,9 @@ internal fun NumpadView(numpad: LayoutComponent.Numpad, actions: SlotActions, te
             contentPadding = PaddingValues(0.dp),
             modifier = buttonModifier.unassignedMarker(actions, slot, ButtonShape),
         ) {
-            Text(digit.toString(), style = MaterialTheme.typography.titleMedium.copy(fontSize = textSize * 1.4f))
+            val icon = slotIcon(slot)
+            if (icon != null) Icon(icon, actions.label(slot!!), Modifier.size(textSize.value.dp * 1.8f))
+            else Text(digit.toString(), style = MaterialTheme.typography.titleMedium.copy(fontSize = textSize * 1.4f))
         }
     }
 }

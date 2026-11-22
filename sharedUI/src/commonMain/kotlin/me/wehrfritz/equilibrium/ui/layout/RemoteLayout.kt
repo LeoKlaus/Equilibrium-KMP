@@ -131,7 +131,7 @@ fun RemoteLayout(
         editedSlot = null
         return
     }
-    SlotEditDialog(
+    SlotEditSheet(
         component = component,
         key = key,
         slot = component.slot(key),

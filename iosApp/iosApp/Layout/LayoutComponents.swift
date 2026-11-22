@@ -221,7 +221,7 @@ struct ColorsView: View {
         HStack(spacing: componentGap) {
             ForEach(buttons.indices, id: \.self) { index in
                 let (key, slot, color) = buttons[index]
-                SlotControl(slot: slot, key: key, actions: actions) {
+                SlotControl(slot: slot, key: key, actions: actions, showsIcon: false) {
                     RoundedRectangle(cornerRadius: 14)
                         .fill(color.opacity(actions.isAssigned(slot) ? 1 : 0.2))
                 }
@@ -232,7 +232,7 @@ struct ColorsView: View {
 }
 
 #Preview {
-    let slot = { (name: String) in Slot(commandId: nil, label: name, iconId: nil) }
+    let slot = { (name: String) in Slot(commandId: nil, label: name, iconId: nil, symbol: nil) }
     let none = SlotActions(commands: [], onCommand: { _ in })
     ScrollView {
         VStack(spacing: 24) {
