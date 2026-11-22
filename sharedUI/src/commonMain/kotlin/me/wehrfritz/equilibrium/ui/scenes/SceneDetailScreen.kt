@@ -1,11 +1,13 @@
 package me.wehrfritz.equilibrium.ui.scenes
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Stop
@@ -34,6 +36,7 @@ import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import me.wehrfritz.equilibrium.api.CommandGroupType
 import me.wehrfritz.equilibrium.api.Macro
 import me.wehrfritz.equilibrium.api.Scene
 import me.wehrfritz.equilibrium.api.SceneStatus
@@ -57,6 +60,7 @@ fun SceneDetailScreen(
     val status by session.currentSceneStatus.collectAsState()
     var scene by remember(initial.id) { mutableStateOf(initial) }
     var macrosMenu by remember { mutableStateOf(false) }
+    var fixMenu by remember { mutableStateOf(false) }
 
     LaunchedEffect(initial.id) {
         val id = initial.id ?: run { onError("${initial.name ?: "scene"} has no id"); return@LaunchedEffect }
@@ -99,6 +103,11 @@ fun SceneDetailScreen(
     val transitioning =
         status?.sceneStatus == SceneStatus.STARTING || status?.sceneStatus == SceneStatus.STOPPING
     val macros = scene.macros ?: emptyList()
+    val fixes = scene.startMacro?.commands.orEmpty().mapNotNull { command ->
+        val id = command.id ?: return@mapNotNull null
+        if (command.commandGroup != CommandGroupType.POWER && command.commandGroup != CommandGroupType.INPUT) return@mapNotNull null
+        Triple(command.name, scene.devices.orEmpty().firstOrNull { it.id == command.deviceId }?.name, id)
+    }
 
     val editor = remember(initial.id) { session.sceneLayoutEditor(requireNotNull(initial.id)) }
     val saved by editor.saved.collectAsState()
@@ -137,6 +146,26 @@ fun SceneDetailScreen(
                             onEditLayout = { run({ editor.startEditing() }, "Couldn't start editing") },
                             onEditDetails = onEdit?.let { edit -> { edit(scene) } },
                         )
+                        if (isCurrent && fixes.isNotEmpty()) {
+                            IconButton(onClick = { fixMenu = true }) {
+                                Icon(Icons.Filled.Build, contentDescription = "Fix")
+                            }
+                            DropdownMenu(expanded = fixMenu, onDismissRequest = { fixMenu = false }) {
+                                fixes.forEach { (title, device, id) ->
+                                    DropdownMenuItem(
+                                        text = {
+                                            Column {
+                                                Text(title)
+                                                if (device != null) {
+                                                    Text(device, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                }
+                                            }
+                                        },
+                                        onClick = { fixMenu = false; sendCommand(id) },
+                                    )
+                                }
+                            }
+                        }
                         if (macros.isNotEmpty()) {
                             IconButton(onClick = { macrosMenu = true }) {
                                 Icon(Icons.Filled.Bolt, contentDescription = "Macros")
