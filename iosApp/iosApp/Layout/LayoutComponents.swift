@@ -132,19 +132,19 @@ struct RockerView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            segment(rocker.plus, "plus") { Image(systemName: "plus") }
+            segment(rocker.plus, "plus", repeats: true) { Image(systemName: "plus") }
             if rocker.center != nil || (actions.editing && rocker.hasRoom(w: 1, h: Int32(rows))) {
                 segment(rocker.center, "center") { SlotLabel(slot: rocker.center, actions: actions) }
             }
-            segment(rocker.minus, "minus") { Image(systemName: "minus") }
+            segment(rocker.minus, "minus", repeats: true) { Image(systemName: "minus") }
         }
         .background(Capsule().fill(self.colorScheme == .light ? .quinary : .quaternary))
     }
 
     @ViewBuilder
-    private func segment<Content: View>(_ slot: Slot?, _ key: String, @ViewBuilder content: @escaping () -> Content) -> some View {
+    private func segment<Content: View>(_ slot: Slot?, _ key: String, repeats: Bool = false, @ViewBuilder content: @escaping () -> Content) -> some View {
         if slot != nil || actions.editing {
-            SlotControl(slot: slot, key: key, actions: actions, label: content)
+            SlotControl(slot: slot, key: key, actions: actions, repeats: repeats, label: content)
                 .foregroundStyle(.tint)
                 .buttonStyle(.plain)
         } else {

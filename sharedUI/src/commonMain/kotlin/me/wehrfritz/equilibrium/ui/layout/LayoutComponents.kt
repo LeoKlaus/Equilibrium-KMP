@@ -139,25 +139,32 @@ private fun SlotLabel(text: String, textSize: TextUnit, maxLines: Int = 1) {
 internal fun RockerView(rocker: LayoutComponent.Rocker, rows: Int, actions: SlotActions, textSize: TextUnit, modifier: Modifier = Modifier) {
     Surface(modifier, shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.secondaryContainer) {
         Column(Modifier.fillMaxSize()) {
-            RockerSegment("plus", rocker.plus, actions, Modifier.weight(1f)) { Icon(Icons.Filled.Add, "Up") }
+            RockerSegment("plus", rocker.plus, actions, Modifier.weight(1f), repeats = true) { Icon(Icons.Filled.Add, "Up") }
             val center = rocker.center
             if (center != null || (actions.editing && rocker.hasRoom(1, rows))) {
                 RockerSegment("center", center, actions, Modifier.weight(1f)) {
                     if (center != null) SlotLabel(actions.label(center), textSize) else Icon(Icons.Filled.Add, null)
                 }
             }
-            RockerSegment("minus", rocker.minus, actions, Modifier.weight(1f)) { Icon(Icons.Filled.Remove, "Down") }
+            RockerSegment("minus", rocker.minus, actions, Modifier.weight(1f), repeats = true) { Icon(Icons.Filled.Remove, "Down") }
         }
     }
 }
 
 @Composable
-private fun RockerSegment(key: String, slot: Slot?, actions: SlotActions, modifier: Modifier, content: @Composable () -> Unit) {
+private fun RockerSegment(
+    key: String,
+    slot: Slot?,
+    actions: SlotActions,
+    modifier: Modifier,
+    repeats: Boolean = false,
+    content: @Composable () -> Unit,
+) {
     Box(
         modifier
             .fillMaxWidth()
             .unassignedMarker(actions, slot, RoundedCornerShape(12.dp))
-            .clickable(enabled = actions.isEnabled(slot)) { actions.press(key, slot) },
+            .repeatingClickable(enabled = actions.isEnabled(slot), repeats = repeats && !actions.editing) { actions.press(key, slot) },
         contentAlignment = Alignment.Center,
     ) {
         if (hasSlotIcon(slot)) SlotIcon(slot, slot?.let(actions::label)) else if (slot != null) content() else if (actions.editing) Box(Modifier.alpha(0.3f)) { content() }

@@ -60,6 +60,8 @@ struct SlotControl<Label: View>: View {
     var outline = AnyShape(RoundedRectangle(cornerRadius: 14))
     /// Whether a slot's icon or symbol takes the place of the label; off for controls that are their own picture.
     var showsIcon = true
+    /// Whether holding the button repeats its command (not while editing, where a press opens the slot).
+    var repeats = false
     @ViewBuilder let label: () -> Label
 
     @ViewBuilder
@@ -87,6 +89,7 @@ struct SlotControl<Label: View>: View {
         } label: {
             content.frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
         }
+        .buttonRepeatBehavior(repeats && !actions.editing ? .enabled : .disabled)
         .disabled(!actions.isEnabled(slot))
         .opacity(actions.editing && slot == nil ? 0.3 : 1)
         .overlay {
