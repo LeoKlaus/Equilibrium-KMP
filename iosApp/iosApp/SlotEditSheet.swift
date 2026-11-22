@@ -55,7 +55,7 @@ struct SlotEditSheet: View {
                 Section {
                     option("No command", selected: commandId == nil) { apply(nil) }
                 }
-                ForEach(groups.filter { !$0.commands.isEmpty }, id: \.title) { group in
+                ForEach(Array(groups.filter { !$0.commands.isEmpty }.enumerated()), id: \.offset) { _, group in
                     Section(groups.count > 1 ? group.title : "") {
                         ForEach(group.commands, id: \.id) { command in
                             option(command.name, selected: command.id == commandId) { apply(command.id) }
