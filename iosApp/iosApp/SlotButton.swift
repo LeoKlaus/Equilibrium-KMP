@@ -57,6 +57,7 @@ struct SlotControl<Label: View>: View {
     let slot: Slot?
     let key: String
     let actions: SlotActions
+    var outline = AnyShape(RoundedRectangle(cornerRadius: 14))
     @ViewBuilder let label: () -> Label
 
     var body: some View {
@@ -70,7 +71,7 @@ struct SlotControl<Label: View>: View {
         .opacity(actions.editing && slot == nil ? 0.3 : 1)
         .overlay {
             if actions.editing && slot != nil && !actions.isAssigned(slot) {
-                RoundedRectangle(cornerRadius: 14).strokeBorder(.red, lineWidth: 1.5).allowsHitTesting(false)
+                outline.stroke(.red, lineWidth: 1.5).allowsHitTesting(false)
             }
         }
     }

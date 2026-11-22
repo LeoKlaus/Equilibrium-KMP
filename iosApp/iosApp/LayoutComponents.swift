@@ -81,7 +81,7 @@ struct DpadView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
                 .padding(side * 0.075)
             if dpad.select != nil || actions.editing {
-                SlotControl(slot: dpad.select, key: "select", actions: actions) {
+                SlotControl(slot: dpad.select, key: "select", actions: actions, outline: AnyShape(Circle())) {
                     SlotLabel(slot: dpad.select, actions: actions)
                         .foregroundStyle(.tint)
                         .frame(width: side * 0.32, height: side * 0.32)
