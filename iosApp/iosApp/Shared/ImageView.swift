@@ -20,6 +20,7 @@ struct ImageView: View {
     @State private var data: Data?
 
     @Sendable private func load() async {
+        data = nil
         guard let id else { return }
         do {
             data = try await session.imageData(id)
@@ -44,8 +45,8 @@ struct ImageView: View {
                 }
             } else {
                 ProgressView()
-                    .task(load)
             }
         }
+        .task(id: id, load)
     }
 }
