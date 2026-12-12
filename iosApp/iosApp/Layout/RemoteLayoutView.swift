@@ -167,7 +167,7 @@ private struct PageGrid: View {
                     }
                     .opacity(dragged ? 0.8 : 1)
                     .offset(dragged ? drag ?? .zero : .zero)
-                    .zIndex(dragged ? 1 : 0)
+                    .zIndex(dragged ? 2 : editing && model?.selected == cell.id ? 1 : 0)
                     .layoutValue(key: CellFrame.self, value: CellFrame(x: Int(shown.x), y: Int(shown.y), w: Int(shown.w), h: Int(shown.h)))
                     .animation(.default, value: [shown.x, shown.y])
             }
