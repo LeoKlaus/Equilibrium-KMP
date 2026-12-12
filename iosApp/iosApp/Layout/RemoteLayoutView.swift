@@ -250,6 +250,7 @@ private struct PageGrid: View {
         DragGesture(minimumDistance: 0, coordinateSpace: .global)
             .updating($touching) { _, touching, _ in touching = true }
             .onChanged { value in
+                slotPressed = false
                 guard drag != nil || hypot(value.translation.width, value.translation.height) > 4 else {
                     moving = false
                     return
