@@ -179,6 +179,7 @@ private fun LayoutPages(
                 }
 
                 Column(Modifier.fillMaxSize()) {
+                    if (editing) LayoutPageBar(editor, layout, page.coerceAtMost(count - 1), onAddPage = { if (editor.addPage()) showNewPage = true })
                     HorizontalPager(pagerState, Modifier.weight(1f)) { index ->
                         // An odd last page keeps its half-width slot, so cells match the other spreads.
                         Row(Modifier.fillMaxSize()) {
@@ -189,11 +190,7 @@ private fun LayoutPages(
                             }
                         }
                     }
-                    if (editing) LayoutEditPanel(
-                        editor, layout, page.coerceAtMost(count - 1), selected,
-                        onAddPage = { if (editor.addPage()) showNewPage = true },
-                        onMessage = onMessage,
-                    )
+                    if (editing) LayoutEditPanel(editor, layout, page.coerceAtMost(count - 1), selected, onMessage)
                     if (spreads > 1) PageDots(pagerState)
                 }
             }

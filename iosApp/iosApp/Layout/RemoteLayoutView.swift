@@ -25,13 +25,20 @@ struct RemoteLayoutView: View {
         Group {
             if let layout = model?.layout {
                 VStack(spacing: 0) {
-                    pages(layout)
-                    if let model, model.isEditing, let current = layout.pages[safe: page] ?? layout.pages.last {
-                        Divider()
-                        LayoutEditPanel(model: model, page: current, pageIndex: min(page, layout.pages.count - 1), pageCount: layout.pages.count) {
+                    let editing = model?.isEditing == true
+                    let current = layout.pages[safe: page] ?? layout.pages.last
+                    let index = min(page, layout.pages.count - 1)
+                    if let model, editing, let current {
+                        LayoutPageBar(model: model, page: current, pageIndex: index, pageCount: layout.pages.count) {
                             let new = layout.pages.count
                             if model.addPage() { withAnimation { page = new } }
                         }
+                        Divider()
+                    }
+                    pages(layout)
+                    if let model, editing, let current {
+                        Divider()
+                        LayoutEditPanel(model: model, page: current, pageIndex: index, pageCount: layout.pages.count)
                     }
                 }
             } else {

@@ -1,0 +1,15 @@
+{
+  "originHash" : "6cb630310d812cedc701489a1e235a741b0ed89fbea0b39530e113a77dc644ec",
+  "pins" : [
+    {
+      "identity" : "easyerrorhandling",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/LeoKlaus/EasyErrorHandling",
+      "state" : {
+        "revision" : "4b7927fa5550847987f8752e40beef60227840b2",
+        "version" : "4.0.0"
+      }
+    }
+  ],
+  "version" : 3
+}

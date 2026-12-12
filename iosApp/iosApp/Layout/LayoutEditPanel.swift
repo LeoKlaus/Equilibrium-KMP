@@ -1,17 +1,15 @@
 import SharedLogic
 import SwiftUI
 
-/// Edit-mode controls: grid size of the visible page, adding or removing components, and adding or removing pages. Ported from the Compose `LayoutEditPanel`.
+/// Edit-mode controls below the layout: grid size of the visible page, and adding or removing components. Ported from the Compose `LayoutEditPanel`.
 struct LayoutEditPanel: View {
 
     let model: LayoutModel
     let page: LayoutPage
     let pageIndex: Int
     let pageCount: Int
-    let onAddPage: () -> Void
 
     @State private var picking = false
-    @State private var removingPage = false
     @State private var noRoom: String?
 
     var body: some View {
@@ -33,20 +31,12 @@ struct LayoutEditPanel: View {
             }
             HStack {
                 Button("Add", systemImage: "plus") { picking = true }
+                    .padding(.vertical, 6)
                     .frame(maxWidth: .infinity)
                 Button("Remove", systemImage: "trash", role: .destructive) { model.removeSelected() }
+                    .padding(.vertical, 6)
                     .disabled(model.selected == nil)
                     .frame(maxWidth: .infinity)
-            }
-            HStack {
-                Button("Add page", systemImage: "plus.rectangle.on.rectangle", action: onAddPage)
-                    .disabled(!model.canAddPage)
-                    .frame(maxWidth: .infinity)
-                Button("Remove page", systemImage: "rectangle.badge.minus", role: .destructive) {
-                    if page.cells.isEmpty { model.removePage(page) } else { removingPage = true }
-                }
-                .disabled(pageCount < 2)
-                .frame(maxWidth: .infinity)
             }
         }
         .padding(.horizontal)
@@ -62,15 +52,45 @@ struct LayoutEditPanel: View {
                 }
             }
         }
+        .alert("Can't add component", isPresented: Binding(get: { noRoom != nil }, set: { if !$0 { noRoom = nil } })) {
+        } message: {
+            Text(noRoom ?? "")
+        }
+    }
+}
+
+/// Edit-mode controls above the layout: adding and removing pages.
+struct LayoutPageBar: View {
+
+    let model: LayoutModel
+    let page: LayoutPage
+    let pageIndex: Int
+    let pageCount: Int
+    let onAddPage: () -> Void
+
+    @State private var removingPage = false
+
+    var body: some View {
+        HStack {
+            Button("Add page", systemImage: "plus.rectangle.on.rectangle", action: onAddPage)
+                .disabled(!model.canAddPage)
+                .frame(maxWidth: .infinity)
+            Text("Page \(pageIndex + 1) of \(pageCount)")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Button("Remove page", systemImage: "rectangle.badge.minus", role: .destructive) {
+                if page.cells.isEmpty { model.removePage(page) } else { removingPage = true }
+            }
+            .disabled(pageCount < 2)
+            .frame(maxWidth: .infinity)
+        }
+        .padding(.horizontal)
+        .padding(.vertical, 8)
         .alert("Remove page \(pageIndex + 1)?", isPresented: $removingPage) {
             Button("Remove", role: .destructive) { model.removePage(page) }
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("Its \(page.cells.count) component\(page.cells.count == 1 ? "" : "s") will be removed too.")
-        }
-        .alert("Can't add component", isPresented: Binding(get: { noRoom != nil }, set: { if !$0 { noRoom = nil } })) {
-        } message: {
-            Text(noRoom ?? "")
         }
     }
 }
