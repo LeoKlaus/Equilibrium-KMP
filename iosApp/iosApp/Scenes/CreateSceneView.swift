@@ -95,7 +95,6 @@ struct CreateSceneView: View {
                     dismiss()
                 } else {
                     createdScene = try await session.createScene(scene)
-                    dismiss()
                 }
             } catch {
                 errorHandler.handle(error, while: "saving scene")
@@ -193,13 +192,16 @@ struct CreateSceneView: View {
                 } else if isEditView {
                     Label("Save Changes", systemImage: "square.and.arrow.down")
                 } else {
-                    Label("Create Scene", systemImage: "plus")
+                    Label("Next", systemImage: "chevron.forward")
                 }
             }
             .disabled(isSaving)
         }
         .navigationTitle(isEditView ? "Edit Scene" : "New Scene")
         .task(load)
+        .navigationDestination(item: $createdScene) { scene in
+            SceneSetupAssistant(scene: scene) { dismiss() }
+        }
     }
 
     private func toggle(_ device: Device) {

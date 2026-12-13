@@ -67,7 +67,7 @@ import me.wehrfritz.equilibrium.ui.components.ValueRow
 fun CreateSceneScreen(
     existing: Scene?,
     onBack: () -> Unit,
-    onSaved: () -> Unit,
+    onSaved: (Scene) -> Unit,
     onError: (String) -> Unit,
 ) {
     val session = LocalEquilibriumSession.current
@@ -120,8 +120,7 @@ fun CreateSceneScreen(
         )
         scope.launch {
             try {
-                if (isEdit) session.updateScene(scene) else session.createScene(scene)
-                onSaved()
+                onSaved(if (isEdit) session.updateScene(scene) else session.createScene(scene))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -207,7 +206,7 @@ fun CreateSceneScreen(
                     Text("Saving scene…")
                 } else {
                     Icon(Icons.Filled.Save, contentDescription = null, modifier = Modifier.padding(end = 8.dp).size(18.dp))
-                    Text(if (isEdit) "Save Changes" else "Create Scene")
+                    Text(if (isEdit) "Save Changes" else "Next")
                 }
             }
         }
