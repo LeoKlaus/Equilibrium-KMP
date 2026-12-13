@@ -101,7 +101,7 @@ fun ScenesScreen(onError: (String) -> Unit) {
             onSaved = { scene -> pop(); push(ScenesRoute.Setup(scene)) },
             onError = onError,
         )
-        is ScenesRoute.Setup -> SceneSetupAssistant(route.scene, onDone = ::pop)
+        is ScenesRoute.Setup -> SceneSetupAssistant(route.scene, onDone = ::pop, onError = onError)
     }
 }
 
