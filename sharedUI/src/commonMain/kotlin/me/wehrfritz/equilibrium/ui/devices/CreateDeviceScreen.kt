@@ -45,11 +45,11 @@ import me.wehrfritz.equilibrium.ui.components.ImageSymbolPicker
 import me.wehrfritz.equilibrium.ui.components.OptionRow
 import me.wehrfritz.equilibrium.ui.components.SectionLabel
 import me.wehrfritz.equilibrium.ui.components.ValueRow
+import me.wehrfritz.equilibrium.ui.settings.BluetoothDeviceField
 
 /**
  * Ported (scaled back) from `Assistant/BasicDeviceCreationView.swift`. Name,
- * manufacturer, model, type and image are editable; the bluetooth row is
- * read-only until its picker is ported. Saving returns to the previous screen
+ * manufacturer, model, type, image and bluetooth device are editable. Saving returns to the previous screen
  * (the original continues into the `DeviceCommandAssistant`, not ported yet).
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -70,6 +70,7 @@ fun CreateDeviceScreen(
     var type by remember { mutableStateOf(existing?.type ?: DeviceType.OTHER) }
     var imageId by remember { mutableStateOf(existing?.imageId ?: existing?.image?.id) }
     var symbol by remember { mutableStateOf(existing?.symbol) }
+    var bluetoothAddress by remember { mutableStateOf(existing?.bluetoothAddress) }
     var saving by remember { mutableStateOf(false) }
     var pickingType by remember { mutableStateOf(false) }
 
@@ -81,7 +82,7 @@ fun CreateDeviceScreen(
             manufacturer = manufacturer.ifEmpty { null },
             model = model.ifEmpty { null },
             type = type,
-            bluetoothAddress = existing?.bluetoothAddress,
+            bluetoothAddress = bluetoothAddress,
             imageId = imageId,
             symbol = symbol,
         )
@@ -144,7 +145,7 @@ fun CreateDeviceScreen(
             ImageSymbolPicker(imageId, symbol, onChange = { newImage, newSymbol -> imageId = newImage; symbol = newSymbol })
 
             SectionLabel("Bluetooth Device")
-            ValueRow("Device", existing?.bluetoothAddress ?: "None", enabled = false)
+            BluetoothDeviceField(bluetoothAddress, onChange = { bluetoothAddress = it }, onError = onError)
             Caption("If this device can be controlled with a bluetooth keyboard (like an Apple TV), Equilibrium can connect to it that way.")
 
             HorizontalDivider(Modifier.padding(vertical = 8.dp))

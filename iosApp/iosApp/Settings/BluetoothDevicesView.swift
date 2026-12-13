@@ -2,10 +2,15 @@ import SharedLogic
 import SwiftUI
 import EasyErrorHandling
 
+/// Lists the hub's bluetooth devices, with pairing help. Given a `selection`, tapping a device chooses it
+/// (or "None") instead of opening its connect menu.
 struct BluetoothDevicesView: View {
 
+    @Environment(\.dismiss) private var dismiss
     @Environment(HubSession.self) private var session
     @EnvironmentObject private var errorHandler: ErrorHandler
+
+    var selection: Binding<String?>?
 
     @State private var devices: [BleDevice] = []
     @State private var isLoading = true
@@ -32,6 +37,26 @@ struct BluetoothDevicesView: View {
         }
     }
 
+    private func label(_ device: BleDevice, name: String) -> some View {
+        HStack {
+            VStack(alignment: .leading) {
+                Text(name)
+                    .bold()
+                Text(device.address)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            VStack(alignment: .trailing) {
+                Text(device.connected ? "Connected" : "Not connected")
+                    .foregroundStyle(device.connected ? .green : .red)
+                Text(device.paired ? "Paired" : "Not paired")
+                    .foregroundStyle(device.paired ? .green : .red)
+            }
+            .font(.caption2)
+        }
+    }
+
     var body: some View {
         List {
             if devices.isEmpty {
@@ -41,38 +66,50 @@ struct BluetoothDevicesView: View {
                     Text("No bluetooth devices connected")
                 }
             }
-            ForEach(devices, id: \.address) { device in
-                let name = device.name.isEmpty ? "Unknown device" : device.name
-                Menu {
-                    if device.connected {
-                        Button("Disconnect from \(name)") {
-                            perform("disconnecting bluetooth devices") { try await session.disconnectBleDevices() }
-                        }
-                    } else {
-                        Button("Connect to \(name)") {
-                            perform("connecting to bluetooth device") { try await session.connectBleDevice(device.address) }
-                        }
-                    }
+            if let selection {
+                Button {
+                    selection.wrappedValue = nil
+                    dismiss()
                 } label: {
                     HStack {
-                        VStack(alignment: .leading) {
-                            Text(name)
-                                .bold()
-                            Text(device.address)
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
-                        }
+                        Text("None")
                         Spacer()
-                        VStack(alignment: .trailing) {
-                            Text(device.connected ? "Connected" : "Not connected")
-                                .foregroundStyle(device.connected ? .green : .red)
-                            Text(device.paired ? "Paired" : "Not paired")
-                                .foregroundStyle(device.paired ? .green : .red)
-                        }
-                        .font(.caption2)
+                        if selection.wrappedValue == nil { Image(systemName: "checkmark").foregroundStyle(.tint) }
                     }
                 }
                 .foregroundStyle(.primary)
+            }
+            ForEach(devices, id: \.address) { device in
+                let name = device.name.isEmpty ? "Unknown device" : device.name
+                if let selection {
+                    Button {
+                        selection.wrappedValue = device.address
+                        dismiss()
+                    } label: {
+                        HStack {
+                            label(device, name: name)
+                            if selection.wrappedValue == device.address {
+                                Image(systemName: "checkmark").foregroundStyle(.tint)
+                            }
+                        }
+                    }
+                    .foregroundStyle(.primary)
+                } else {
+                    Menu {
+                        if device.connected {
+                            Button("Disconnect from \(name)") {
+                                perform("disconnecting bluetooth devices") { try await session.disconnectBleDevices() }
+                            }
+                        } else {
+                            Button("Connect to \(name)") {
+                                perform("connecting to bluetooth device") { try await session.connectBleDevice(device.address) }
+                            }
+                        }
+                    } label: {
+                        label(device, name: name)
+                    }
+                    .foregroundStyle(.primary)
+                }
             }
 
             Section {
@@ -91,7 +128,7 @@ struct BluetoothDevicesView: View {
                 Text("Warning: The Bluetooth integration in Equilibrium is in the earlier stages of development. While connecting to paired devices and controlling them (usually) works reliably, pairing can take a few attempts to work.")
             }
         }
-        .navigationTitle("Bluetooth Devices")
+        .navigationTitle(selection == nil ? "Bluetooth Devices" : "Bluetooth Device")
         .task(refresh)
         .refreshable(action: refresh)
     }

@@ -55,12 +55,12 @@ import me.wehrfritz.equilibrium.ui.components.Caption
 import me.wehrfritz.equilibrium.ui.components.OptionRow
 import me.wehrfritz.equilibrium.ui.components.ImageSymbolPicker
 import me.wehrfritz.equilibrium.ui.components.SectionLabel
+import me.wehrfritz.equilibrium.ui.settings.BluetoothDeviceField
 import me.wehrfritz.equilibrium.ui.components.ValueRow
 
 /**
  * Ported from `Scenes/CreateSceneView.swift`. Name, device and macro selection are
- * wired up, as are the image and symbol; the bluetooth-device picker is read-only
- * until the BLE-scanning port lands.
+ * wired up, as are the image, symbol and bluetooth device.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -76,6 +76,7 @@ fun CreateSceneScreen(
 
     var name by remember { mutableStateOf(existing?.name ?: "") }
     var imageId by remember { mutableStateOf(existing?.imageId ?: existing?.image?.id) }
+    var bluetoothAddress by remember { mutableStateOf(existing?.bluetoothAddress) }
     var symbol by remember { mutableStateOf(existing?.symbol) }
     var startMacro by remember { mutableStateOf(existing?.startMacro) }
     var stopMacro by remember { mutableStateOf(existing?.stopMacro) }
@@ -111,7 +112,7 @@ fun CreateSceneScreen(
             name = name,
             imageId = imageId,
             symbol = symbol,
-            bluetoothAddress = existing?.bluetoothAddress,
+            bluetoothAddress = bluetoothAddress,
             deviceIds = devices.mapNotNull { it.id },
             startMacroId = startMacro?.id,
             stopMacroId = stopMacro?.id,
@@ -160,7 +161,7 @@ fun CreateSceneScreen(
             ImageSymbolPicker(imageId, symbol, onChange = { newImage, newSymbol -> imageId = newImage; symbol = newSymbol })
 
             SectionLabel("Bluetooth Device")
-            ValueRow("Device", existing?.bluetoothAddress ?: "None", enabled = false)
+            BluetoothDeviceField(bluetoothAddress, onChange = { bluetoothAddress = it }, onError = onError)
             Caption("If this device can be controlled with a bluetooth keyboard (like an Apple TV), Equilibrium can connect to it that way.")
 
             SectionLabel("Start/Stop Macros")

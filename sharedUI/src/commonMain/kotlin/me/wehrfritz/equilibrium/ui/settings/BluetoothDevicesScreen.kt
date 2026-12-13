@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -47,7 +48,12 @@ private val StatusGreen = Color(0xFF34C759)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BluetoothDevicesScreen(onBack: () -> Unit, onError: (String) -> Unit) {
+fun BluetoothDevicesScreen(
+    onBack: () -> Unit,
+    onError: (String) -> Unit,
+    selected: String? = null,
+    onPick: ((String?) -> Unit)? = null,
+) {
     val session = LocalEquilibriumSession.current
     val scope = rememberCoroutineScope()
     var devices by remember { mutableStateOf<List<BleDevice>>(emptyList()) }
@@ -84,7 +90,7 @@ fun BluetoothDevicesScreen(onBack: () -> Unit, onError: (String) -> Unit) {
         contentWindowInsets = WindowInsets(0),
         topBar = {
             TopAppBar(
-                title = { Text("Bluetooth Devices") },
+                title = { Text(if (onPick != null) "Bluetooth Device" else "Bluetooth Devices") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -112,9 +118,24 @@ fun BluetoothDevicesScreen(onBack: () -> Unit, onError: (String) -> Unit) {
                         }
                     }
                 }
+                if (onPick != null) {
+                    item {
+                        Row(
+                            Modifier.fillMaxWidth().clickable { onPick(null) }.padding(horizontal = 16.dp, vertical = 16.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text("None", style = MaterialTheme.typography.titleMedium)
+                            if (selected == null) Icon(Icons.Filled.Check, "Selected", tint = MaterialTheme.colorScheme.primary)
+                        }
+                        HorizontalDivider()
+                    }
+                }
                 items(devices, key = { it.address }) { device ->
                     BleDeviceRow(
                         device = device,
+                        picked = if (onPick != null) device.address == selected else null,
+                        onPick = onPick?.let { pick -> { pick(device.address) } },
                         onConnect = { run("Couldn't connect") { session.connectBleDevice(device.address) } },
                         onDisconnect = { run("Couldn't disconnect") { session.disconnectBleDevices() } },
                     )
@@ -151,13 +172,19 @@ fun BluetoothDevicesScreen(onBack: () -> Unit, onError: (String) -> Unit) {
 }
 
 @Composable
-private fun BleDeviceRow(device: BleDevice, onConnect: () -> Unit, onDisconnect: () -> Unit) {
+private fun BleDeviceRow(
+    device: BleDevice,
+    picked: Boolean?,
+    onPick: (() -> Unit)?,
+    onConnect: () -> Unit,
+    onDisconnect: () -> Unit,
+) {
     var menuOpen by remember { mutableStateOf(false) }
     val name = device.name.ifBlank { "Unknown device" }
 
     Box {
         Row(
-            Modifier.fillMaxWidth().clickable { menuOpen = true }.padding(horizontal = 16.dp, vertical = 12.dp),
+            Modifier.fillMaxWidth().clickable { if (onPick != null) onPick() else menuOpen = true }.padding(horizontal = 16.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -169,9 +196,12 @@ private fun BleDeviceRow(device: BleDevice, onConnect: () -> Unit, onDisconnect:
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Column(horizontalAlignment = Alignment.End) {
-                StatusText("Connected", "Not connected", device.connected)
-                StatusText("Paired", "Not paired", device.paired)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(horizontalAlignment = Alignment.End) {
+                    StatusText("Connected", "Not connected", device.connected)
+                    StatusText("Paired", "Not paired", device.paired)
+                }
+                if (picked == true) Icon(Icons.Filled.Check, "Selected", tint = MaterialTheme.colorScheme.primary)
             }
         }
 

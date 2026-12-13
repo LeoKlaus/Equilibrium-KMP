@@ -3,7 +3,7 @@ import SwiftUI
 import EasyErrorHandling
 
 /// Ported from `Assistant/BasicDeviceCreationView.swift`. Name / manufacturer / model /
-/// type / image are editable; the bluetooth row is read-only until its picker is ported.
+/// type / image / bluetooth device are editable.
 /// Creating a device dismisses afterwards (the original continues into the
 /// `DeviceCommandAssistant`, which is not ported yet).
 struct CreateDeviceView: View {
@@ -14,7 +14,6 @@ struct CreateDeviceView: View {
 
     private let isEditView: Bool
     private let deviceId: KotlinInt?
-    private let bluetoothAddress: String?
 
     @State private var name: String
     @State private var manufacturer: String
@@ -22,12 +21,13 @@ struct CreateDeviceView: View {
     @State private var type: DeviceType
     @State private var imageId: KotlinInt?
     @State private var symbol: String?
+    @State private var bluetoothAddress: String?
     @State private var isSaving = false
 
     init() {
         isEditView = false
         deviceId = nil
-        bluetoothAddress = nil
+        _bluetoothAddress = State(initialValue: nil)
         _name = State(initialValue: "")
         _manufacturer = State(initialValue: "")
         _model = State(initialValue: "")
@@ -39,7 +39,7 @@ struct CreateDeviceView: View {
     init(device: Device) {
         isEditView = true
         deviceId = device.id
-        bluetoothAddress = device.bluetoothAddress
+        _bluetoothAddress = State(initialValue: device.bluetoothAddress)
         _name = State(initialValue: device.name)
         _manufacturer = State(initialValue: device.manufacturer ?? "")
         _model = State(initialValue: device.model ?? "")
@@ -109,7 +109,7 @@ struct CreateDeviceView: View {
             }
 
             Section {
-                LabeledContent("Device", value: bluetoothAddress ?? "None")
+                BluetoothDeviceField(address: $bluetoothAddress)
             } header: {
                 Text("Bluetooth Device")
             } footer: {

@@ -3,8 +3,7 @@ import SwiftUI
 import EasyErrorHandling
 
 /// Ported from `Scenes/CreateSceneView.swift`. Name, device and macro selection are
-/// wired up, as are the image and symbol; the bluetooth-device picker is read-only
-/// for now (it needs the BLE-scanning port).
+/// wired up, as are the image, symbol and bluetooth device.
 struct CreateSceneView: View {
 
     @Environment(\.dismiss) private var dismiss
@@ -114,12 +113,7 @@ struct CreateSceneView: View {
             }
 
             Section {
-                HStack {
-                    Text("Device")
-                    Spacer()
-                    Text(bluetoothAddress ?? "None")
-                        .foregroundStyle(.secondary)
-                }
+                BluetoothDeviceField(address: $bluetoothAddress)
             } header: {
                 Text("Bluetooth Device")
             } footer: {
