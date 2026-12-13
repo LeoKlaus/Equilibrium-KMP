@@ -25,6 +25,7 @@ import me.wehrfritz.equilibrium.api.RemoteButton
 import me.wehrfritz.equilibrium.api.Device
 import me.wehrfritz.equilibrium.api.displayName
 import me.wehrfritz.equilibrium.ui.LocalEquilibriumSession
+import me.wehrfritz.equilibrium.ui.components.CommandButtonIcon
 import me.wehrfritz.equilibrium.ui.devices.CreateCommandScreen
 import me.wehrfritz.equilibrium.ui.devices.DeviceCommandAssistant
 
@@ -119,6 +120,7 @@ fun CommandList(
         onEdit = { editing = it },
         onDelete = session::deleteCommand,
         reloadKey = reloads,
+        leading = { CommandButtonIcon(it.button) },
         topBarActions = {
             if (addFor != null) {
                 IconButton(onClick = { assistantFor = addFor }) { Icon(Icons.Filled.Add, contentDescription = "Add commands") }

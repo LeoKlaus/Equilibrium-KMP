@@ -43,7 +43,8 @@ struct CommandListView: View {
             executeLabel: "Send",
             execute: session.sendCommand,
             edit: { editing = $0 },
-            reloadToken: reloads
+            reloadToken: reloads,
+            leading: { AnyView(CommandButtonIcon(button: $0.button)) }
         )
         .toolbar {
             if let addFor {
