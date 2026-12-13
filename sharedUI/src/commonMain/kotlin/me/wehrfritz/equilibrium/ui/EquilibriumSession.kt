@@ -87,6 +87,8 @@ class EquilibriumSession(
 
     suspend fun loadDevices(): List<Device> = handler.getDevices()
 
+    suspend fun loadDevice(id: Int): Device = handler.getDevice(id)
+
     suspend fun device(id: Int): Device = handler.getDevice(id)
 
     fun deviceLayoutEditor(id: Int) = handler.deviceLayoutEditor(id)

@@ -4,8 +4,7 @@ import EasyErrorHandling
 
 /// Ported from `Assistant/BasicDeviceCreationView.swift`. Name / manufacturer / model /
 /// type / image / bluetooth device are editable.
-/// Creating a device dismisses afterwards (the original continues into the
-/// `DeviceCommandAssistant`, which is not ported yet).
+/// Creating a device continues into the `DeviceCommandAssistant`.
 struct CreateDeviceView: View {
 
     @Environment(\.dismiss) private var dismiss
@@ -23,6 +22,7 @@ struct CreateDeviceView: View {
     @State private var symbol: String?
     @State private var bluetoothAddress: String?
     @State private var isSaving = false
+    @State private var createdDevice: Device?
 
     init() {
         isEditView = false
@@ -68,10 +68,10 @@ struct CreateDeviceView: View {
             do {
                 if isEditView {
                     try await session.updateDevice(device)
+                    dismiss()
                 } else {
-                    try await session.createDevice(device)
+                    createdDevice = try await session.createDevice(device)
                 }
-                dismiss()
             } catch {
                 errorHandler.handle(error, while: "saving device")
             }
@@ -126,12 +126,15 @@ struct CreateDeviceView: View {
                     } else if isEditView {
                         Label("Save changes", systemImage: "square.and.arrow.down")
                     } else {
-                        Label("Save device", systemImage: "terminal")
+                        Label("Add commands", systemImage: "terminal")
                     }
                 }
                 .disabled(isSaving || name.isEmpty)
             }
         }
         .navigationTitle(isEditView ? "Edit Device" : "New Device")
+        .navigationDestination(item: $createdDevice) { device in
+            DeviceCommandAssistant(device: device) { dismiss() }
+        }
     }
 }

@@ -50,14 +50,14 @@ import me.wehrfritz.equilibrium.ui.settings.BluetoothDeviceField
 /**
  * Ported (scaled back) from `Assistant/BasicDeviceCreationView.swift`. Name,
  * manufacturer, model, type, image and bluetooth device are editable. Saving returns to the previous screen
- * (the original continues into the `DeviceCommandAssistant`, not ported yet).
+ * (a new device continues into the [DeviceCommandAssistant]).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CreateDeviceScreen(
     existing: Device?,
     onBack: () -> Unit,
-    onSaved: () -> Unit,
+    onSaved: (Device) -> Unit,
     onError: (String) -> Unit,
 ) {
     val session = LocalEquilibriumSession.current
@@ -88,8 +88,7 @@ fun CreateDeviceScreen(
         )
         scope.launch {
             try {
-                if (isEdit) session.updateDevice(device) else session.createDevice(device)
-                onSaved()
+                onSaved(if (isEdit) session.updateDevice(device) else session.createDevice(device))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -160,7 +159,7 @@ fun CreateDeviceScreen(
                     Text("Saving device…")
                 } else {
                     Icon(Icons.Filled.Save, contentDescription = null, modifier = Modifier.padding(end = 8.dp).size(18.dp))
-                    Text(if (isEdit) "Save Changes" else "Save Device")
+                    Text(if (isEdit) "Save Changes" else "Add Commands")
                 }
             }
         }

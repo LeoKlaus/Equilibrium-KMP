@@ -57,6 +57,7 @@ private sealed interface DevicesRoute {
     data class Detail(val device: Device) : DevicesRoute
     data class Edit(val device: Device) : DevicesRoute
     data object Create : DevicesRoute
+    data class Assistant(val device: Device) : DevicesRoute
 }
 
 /**
@@ -93,15 +94,17 @@ fun DevicesScreen(onError: (String) -> Unit) {
         is DevicesRoute.Edit -> CreateDeviceScreen(
             existing = route.device,
             onBack = ::pop,
-            onSaved = ::pop,
+            onSaved = { pop() },
             onError = onError,
         )
         DevicesRoute.Create -> CreateDeviceScreen(
             existing = null,
             onBack = ::pop,
-            onSaved = ::pop,
+            // The created device is already on the hub, so the assistant replaces the form rather than sitting on top of it.
+            onSaved = { created -> pop(); push(DevicesRoute.Assistant(created)) },
             onError = onError,
         )
+        is DevicesRoute.Assistant -> DeviceCommandAssistant(initial = route.device, onDone = ::pop, onError = onError)
     }
 }
 
