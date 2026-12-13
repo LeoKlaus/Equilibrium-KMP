@@ -41,7 +41,7 @@ import me.wehrfritz.equilibrium.api.displayName
 import me.wehrfritz.equilibrium.api.examples
 import me.wehrfritz.equilibrium.ui.LocalEquilibriumSession
 import me.wehrfritz.equilibrium.ui.components.Caption
-import me.wehrfritz.equilibrium.ui.components.ImagePickerRow
+import me.wehrfritz.equilibrium.ui.components.ImageSymbolPicker
 import me.wehrfritz.equilibrium.ui.components.OptionRow
 import me.wehrfritz.equilibrium.ui.components.SectionLabel
 import me.wehrfritz.equilibrium.ui.components.ValueRow
@@ -69,6 +69,7 @@ fun CreateDeviceScreen(
     var model by remember { mutableStateOf(existing?.model ?: "") }
     var type by remember { mutableStateOf(existing?.type ?: DeviceType.OTHER) }
     var imageId by remember { mutableStateOf(existing?.imageId ?: existing?.image?.id) }
+    var symbol by remember { mutableStateOf(existing?.symbol) }
     var saving by remember { mutableStateOf(false) }
     var pickingType by remember { mutableStateOf(false) }
 
@@ -82,6 +83,7 @@ fun CreateDeviceScreen(
             type = type,
             bluetoothAddress = existing?.bluetoothAddress,
             imageId = imageId,
+            symbol = symbol,
         )
         scope.launch {
             try {
@@ -138,8 +140,8 @@ fun CreateDeviceScreen(
             ValueRow("Type", type.displayName) { pickingType = true }
             Caption("Select the type that best fits your device. This information will be used to automatically suggest key maps for your remote.")
 
-            SectionLabel("Image")
-            ImagePickerRow(selectedId = imageId, onSelect = { imageId = it })
+            SectionLabel("Image or symbol")
+            ImageSymbolPicker(imageId, symbol, onChange = { newImage, newSymbol -> imageId = newImage; symbol = newSymbol })
 
             SectionLabel("Bluetooth Device")
             ValueRow("Device", existing?.bluetoothAddress ?: "None", enabled = false)

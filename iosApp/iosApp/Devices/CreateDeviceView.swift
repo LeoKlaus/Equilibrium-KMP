@@ -21,6 +21,7 @@ struct CreateDeviceView: View {
     @State private var model: String
     @State private var type: DeviceType
     @State private var imageId: KotlinInt?
+    @State private var symbol: String?
     @State private var isSaving = false
 
     init() {
@@ -32,6 +33,7 @@ struct CreateDeviceView: View {
         _model = State(initialValue: "")
         _type = State(initialValue: .other)
         _imageId = State(initialValue: nil)
+        _symbol = State(initialValue: nil)
     }
 
     init(device: Device) {
@@ -43,6 +45,7 @@ struct CreateDeviceView: View {
         _model = State(initialValue: device.model ?? "")
         _type = State(initialValue: device.type)
         _imageId = State(initialValue: device.imageId ?? device.image?.id)
+        _symbol = State(initialValue: device.symbol)
     }
 
     private func saveDevice() {
@@ -56,6 +59,7 @@ struct CreateDeviceView: View {
             bluetoothAddress: bluetoothAddress,
             image: nil,
             imageId: imageId,
+            symbol: symbol,
             commands: nil,
             scenes: nil,
             macros: nil
@@ -100,8 +104,8 @@ struct CreateDeviceView: View {
                 Text("Select the type that best fits your device. This information will be used to automatically suggest key maps for your remote.")
             }
 
-            Section("Image") {
-                ImagePickerRow(selectedId: imageId) { imageId = $0 }
+            Section("Image or symbol") {
+                ImageSymbolPicker(imageId: $imageId, symbol: $symbol)
             }
 
             Section {

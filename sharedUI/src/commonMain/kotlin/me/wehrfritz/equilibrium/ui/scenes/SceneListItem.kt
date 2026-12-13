@@ -25,6 +25,7 @@ import me.wehrfritz.equilibrium.api.Scene
 import me.wehrfritz.equilibrium.api.SceneStatus
 import me.wehrfritz.equilibrium.api.StatusReport
 import me.wehrfritz.equilibrium.ui.components.HubImage
+import me.wehrfritz.equilibrium.ui.layout.symbolIcon
 
 /**
  * Ported from `Scenes/SceneListItem.swift`: a 44dp scene glyph (stop button while
@@ -38,6 +39,7 @@ fun SceneListItem(
     onStop: () -> Unit,
 ) {
     val isCurrent = status?.currentScene == scene
+    val symbol = scene.symbol?.let(::symbolIcon)
 
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
@@ -53,6 +55,12 @@ fun SceneListItem(
                 }
                 isCurrent -> CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
                 scene.image != null -> HubImage(scene.image!!, size = 44)
+                symbol != null -> Icon(
+                    symbol,
+                    contentDescription = null,
+                    modifier = Modifier.size(28.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 else -> Surface(shape = CircleShape, tonalElevation = 3.dp, modifier = Modifier.size(44.dp)) {
                     Box(contentAlignment = Alignment.Center) {
                         Text(

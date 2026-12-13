@@ -53,13 +53,14 @@ import me.wehrfritz.equilibrium.api.Scene
 import me.wehrfritz.equilibrium.ui.LocalEquilibriumSession
 import me.wehrfritz.equilibrium.ui.components.Caption
 import me.wehrfritz.equilibrium.ui.components.OptionRow
+import me.wehrfritz.equilibrium.ui.components.ImageSymbolPicker
 import me.wehrfritz.equilibrium.ui.components.SectionLabel
 import me.wehrfritz.equilibrium.ui.components.ValueRow
 
 /**
  * Ported from `Scenes/CreateSceneView.swift`. Name, device and macro selection are
- * wired up; the image and bluetooth-device pickers are read-only until the
- * image-library / BLE-scanning ports land.
+ * wired up, as are the image and symbol; the bluetooth-device picker is read-only
+ * until the BLE-scanning port lands.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -74,6 +75,8 @@ fun CreateSceneScreen(
     val isEdit = existing != null
 
     var name by remember { mutableStateOf(existing?.name ?: "") }
+    var imageId by remember { mutableStateOf(existing?.imageId ?: existing?.image?.id) }
+    var symbol by remember { mutableStateOf(existing?.symbol) }
     var startMacro by remember { mutableStateOf(existing?.startMacro) }
     var stopMacro by remember { mutableStateOf(existing?.stopMacro) }
     val devices: SnapshotStateList<Device> = remember { (existing?.devices ?: emptyList()).toMutableStateList() }
@@ -106,7 +109,8 @@ fun CreateSceneScreen(
         val scene = Scene(
             id = existing?.id,
             name = name,
-            imageId = existing?.imageId ?: existing?.image?.id,
+            imageId = imageId,
+            symbol = symbol,
             bluetoothAddress = existing?.bluetoothAddress,
             deviceIds = devices.mapNotNull { it.id },
             startMacroId = startMacro?.id,
@@ -152,8 +156,8 @@ fun CreateSceneScreen(
                 modifier = Modifier.fillMaxWidth(),
             )
 
-            SectionLabel("Image")
-            ValueRow("Image", existing?.image?.filename ?: "None", enabled = false)
+            SectionLabel("Image or symbol")
+            ImageSymbolPicker(imageId, symbol, onChange = { newImage, newSymbol -> imageId = newImage; symbol = newSymbol })
 
             SectionLabel("Bluetooth Device")
             ValueRow("Device", existing?.bluetoothAddress ?: "None", enabled = false)

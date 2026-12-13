@@ -57,6 +57,11 @@ struct SceneListItem: View {
                     Button(action: startScene) {
                         if let image = scene.image {
                             ImageView(image: image)
+                        } else if let symbol = SlotSymbols.shared.find(key: scene.symbol) {
+                            Image(systemName: symbol.sfSymbol)
+                                .resizable()
+                                .scaledToFit()
+                                .padding(8)
                         } else {
                             Text(String(scene.name?.first ?? "U"))
                                 .font(.title)

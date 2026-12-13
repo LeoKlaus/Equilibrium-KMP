@@ -11,6 +11,10 @@ struct DeviceListItem: View {
             VStack {
                 if let image = device.image {
                     ImageView(image: image)
+                } else if let symbol = SlotSymbols.shared.find(key: device.symbol) {
+                    Image(systemName: symbol.sfSymbol)
+                        .resizable()
+                        .scaledToFit()
                 } else {
                     device.type.image
                         .resizable()

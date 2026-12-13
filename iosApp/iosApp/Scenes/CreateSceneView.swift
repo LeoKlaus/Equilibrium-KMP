@@ -3,8 +3,8 @@ import SwiftUI
 import EasyErrorHandling
 
 /// Ported from `Scenes/CreateSceneView.swift`. Name, device and macro selection are
-/// wired up; the image picker and bluetooth-device picker are read-only for now
-/// (they need the image-library and BLE-scanning ports).
+/// wired up, as are the image and symbol; the bluetooth-device picker is read-only
+/// for now (it needs the BLE-scanning port).
 struct CreateSceneView: View {
 
     @Environment(\.dismiss) private var dismiss
@@ -13,8 +13,6 @@ struct CreateSceneView: View {
 
     private let isEditView: Bool
     private let sceneId: KotlinInt?
-    private let imageId: KotlinInt?
-    private let imageFilename: String?
 
     @State private var isSaving = false
     @State private var allMacros: [Macro] = []
@@ -23,6 +21,8 @@ struct CreateSceneView: View {
     @State private var createdScene: SharedLogic.Scene?
 
     @State private var name: String
+    @State private var imageId: KotlinInt?
+    @State private var symbol: String?
     @State private var bluetoothAddress: String?
     @State private var startMacro: Macro?
     @State private var stopMacro: Macro?
@@ -32,8 +32,8 @@ struct CreateSceneView: View {
     init(scene: SharedLogic.Scene) {
         isEditView = true
         sceneId = scene.id
-        imageId = scene.imageId ?? scene.image?.id
-        imageFilename = scene.image?.filename
+        _imageId = State(initialValue: scene.imageId ?? scene.image?.id)
+        _symbol = State(initialValue: scene.symbol)
         _name = State(initialValue: scene.name ?? "")
         _bluetoothAddress = State(initialValue: scene.bluetoothAddress)
         _startMacro = State(initialValue: scene.startMacro)
@@ -45,8 +45,8 @@ struct CreateSceneView: View {
     init() {
         isEditView = false
         sceneId = nil
-        imageId = nil
-        imageFilename = nil
+        _imageId = State(initialValue: nil)
+        _symbol = State(initialValue: nil)
         _name = State(initialValue: "")
         _bluetoothAddress = State(initialValue: nil)
         _startMacro = State(initialValue: nil)
@@ -76,6 +76,7 @@ struct CreateSceneView: View {
             name: name,
             image: nil,
             imageId: imageId,
+            symbol: symbol,
             bluetoothAddress: bluetoothAddress,
             keymap: nil,
             devices: nil,
@@ -108,13 +109,8 @@ struct CreateSceneView: View {
         List {
             TextField("Name", text: $name)
 
-            Section("Image") {
-                HStack {
-                    Text("Image")
-                    Spacer()
-                    Text(imageFilename ?? "None")
-                        .foregroundStyle(.secondary)
-                }
+            Section("Image or symbol") {
+                ImageSymbolPicker(imageId: $imageId, symbol: $symbol)
             }
 
             Section {
