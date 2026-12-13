@@ -162,20 +162,42 @@ fun CreateSceneScreen(
 
             SectionLabel("Bluetooth Device")
             BluetoothDeviceField(bluetoothAddress, onChange = { bluetoothAddress = it }, onError = onError)
-            Caption("If this device can be controlled with a bluetooth keyboard (like an Apple TV), Equilibrium can connect to it that way.")
+            Caption("Select the bluetooth device to be used with this scene, if applicable.")
 
-            SectionLabel("Start/Stop Macros")
-            ValueRow("Start Macro", startMacro?.name ?: "None") { dialog = Dialog.StartMacro }
-            ValueRow("Stop Macro", stopMacro?.name ?: "None") { dialog = Dialog.StopMacro }
-            Caption("These macros run every time the scene is started or stopped.")
+            if (isEdit) {
+                SectionLabel("Start/Stop Macros")
+                ValueRow("Start Macro", startMacro?.name ?: "None") { dialog = Dialog.StartMacro }
+                ValueRow("Stop Macro", stopMacro?.name ?: "None") { dialog = Dialog.StopMacro }
+                Caption("These macros run every time the scene is started or stopped.")
 
-            SectionLabel("Devices")
-            ValueRow("Devices", summary(devices.map { it.name })) { dialog = Dialog.Devices }
-            Caption("Devices used by the start/stop macros are added automatically; you can add more here.")
+                SectionLabel("Devices")
+                ValueRow("Devices", summary(devices.map { it.name })) { dialog = Dialog.Devices }
+                Caption("Devices used by the start/stop macros are added automatically; you can add more here.")
 
-            SectionLabel("Other Macros")
-            ValueRow("Macros", summary(assignedMacros.map { it.name ?: "Unnamed Macro" })) { dialog = Dialog.Macros }
-            Caption("These macros are available as shortcuts for this scene.")
+                SectionLabel("Other Macros")
+                ValueRow("Macros", summary(assignedMacros.map { it.name ?: "Unnamed Macro" })) { dialog = Dialog.Macros }
+                Caption("These macros are available as shortcuts for this scene.")
+            } else {
+                SectionLabel("Devices")
+                if (allDevices.isEmpty()) Text("No devices yet", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                allDevices.forEach { device ->
+                    val checked = devices.contains(device)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .toggleable(
+                                value = checked,
+                                onValueChange = { on -> if (on) devices.add(device) else devices.remove(device) },
+                            )
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(checked = checked, onCheckedChange = null)
+                        Text(device.name, modifier = Modifier.padding(start = 12.dp))
+                    }
+                }
+                Caption("Select the devices this scene uses. You can set up the start and stop macros afterwards.")
+            }
 
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
 
@@ -185,7 +207,7 @@ fun CreateSceneScreen(
                     Text("Saving scene…")
                 } else {
                     Icon(Icons.Filled.Save, contentDescription = null, modifier = Modifier.padding(end = 8.dp).size(18.dp))
-                    Text(if (isEdit) "Save Changes" else "Save Scene")
+                    Text(if (isEdit) "Save Changes" else "Create Scene")
                 }
             }
         }

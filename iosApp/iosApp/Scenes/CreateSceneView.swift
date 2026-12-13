@@ -117,48 +117,71 @@ struct CreateSceneView: View {
             } header: {
                 Text("Bluetooth Device")
             } footer: {
-                Text("If this device can be controlled with a bluetooth keyboard (like an Apple TV), Equilibrium can connect to it that way.")
+                Text("Select the bluetooth device to be used with this scene, if applicable.")
             }
 
-            Section {
-                NavigationLink {
-                    MacroPicker(title: "Start Macro", macros: allMacros, selection: $startMacro)
-                } label: {
-                    LabeledContent("Start Macro", value: startMacro?.name ?? "None")
+            if isEditView {
+                Section {
+                    NavigationLink {
+                        MacroPicker(title: "Start Macro", macros: allMacros, selection: $startMacro)
+                    } label: {
+                        LabeledContent("Start Macro", value: startMacro?.name ?? "None")
+                    }
+                    NavigationLink {
+                        MacroPicker(title: "Stop Macro", macros: allMacros, selection: $stopMacro)
+                    } label: {
+                        LabeledContent("Stop Macro", value: stopMacro?.name ?? "None")
+                    }
+                } header: {
+                    Text("Start/Stop Macros")
+                } footer: {
+                    Text("These macros will run every time the scene is started or stopped. You should use these to turn on and off devices and change inputs as needed.")
                 }
-                NavigationLink {
-                    MacroPicker(title: "Stop Macro", macros: allMacros, selection: $stopMacro)
-                } label: {
-                    LabeledContent("Stop Macro", value: stopMacro?.name ?? "None")
-                }
-            } header: {
-                Text("Start/Stop Macros")
-            } footer: {
-                Text("These macros will run every time the scene is started or stopped. You should use these to turn on and off devices and change inputs as needed.")
-            }
 
-            Section {
-                NavigationLink {
-                    DevicesPicker(devices: allDevices, selection: $devices)
-                } label: {
-                    LabeledContent("Devices", value: summary(devices.map { $0.name }))
+                Section {
+                    NavigationLink {
+                        DevicesPicker(devices: allDevices, selection: $devices)
+                    } label: {
+                        LabeledContent("Devices", value: summary(devices.map { $0.name }))
+                    }
+                } header: {
+                    Text("Devices")
+                } footer: {
+                    Text("All devices included in either start or stop macro and the associated bluetooth device (if applicable) will be added automatically. You can still manually add devices to this scene.")
                 }
-            } header: {
-                Text("Devices")
-            } footer: {
-                Text("All devices included in either start or stop macro and the associated bluetooth device (if applicable) will be added automatically. You can still manually add devices to this scene.")
-            }
 
-            Section {
-                NavigationLink {
-                    MacrosPicker(macros: allMacros, selection: $assignedMacros)
-                } label: {
-                    LabeledContent("Macros", value: summary(assignedMacros.map { $0.name ?? "Unnamed Macro" }))
+                Section {
+                    NavigationLink {
+                        MacrosPicker(macros: allMacros, selection: $assignedMacros)
+                    } label: {
+                        LabeledContent("Macros", value: summary(assignedMacros.map { $0.name ?? "Unnamed Macro" }))
+                    }
+                } header: {
+                    Text("Other Macros")
+                } footer: {
+                    Text("These macros will be available as shortcuts for this scene.")
                 }
-            } header: {
-                Text("Other Macros")
-            } footer: {
-                Text("These macros will be available as shortcuts for this scene.")
+            } else {
+                Section {
+                    ForEach(allDevices, id: \.self) { device in
+                        Button {
+                            toggle(device)
+                        } label: {
+                            HStack {
+                                Text(device.name).foregroundStyle(.primary)
+                                Spacer()
+                                if devices.contains(device) {
+                                    Image(systemName: "checkmark").foregroundStyle(.tint)
+                                }
+                            }
+                        }
+                        .foregroundStyle(.primary)
+                    }
+                } header: {
+                    Text("Devices")
+                } footer: {
+                    Text("Select the devices this scene uses. You can set up the start and stop macros afterwards.")
+                }
             }
 
             Button(action: saveScene) {
@@ -170,13 +193,21 @@ struct CreateSceneView: View {
                 } else if isEditView {
                     Label("Save Changes", systemImage: "square.and.arrow.down")
                 } else {
-                    Label("Save Scene", systemImage: "terminal")
+                    Label("Create Scene", systemImage: "plus")
                 }
             }
             .disabled(isSaving)
         }
         .navigationTitle(isEditView ? "Edit Scene" : "New Scene")
         .task(load)
+    }
+
+    private func toggle(_ device: Device) {
+        if let index = devices.firstIndex(of: device) {
+            devices.remove(at: index)
+        } else {
+            devices.append(device)
+        }
     }
 
     private func summary(_ names: [String]) -> String {
