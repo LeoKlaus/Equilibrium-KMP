@@ -170,6 +170,9 @@ final class HubSession {
 
     func deleteCommand(_ id: Int32) async throws { try await handler.deleteCommand(id: id) }
 
+    @discardableResult
+    func createCommand(_ command: Command) async throws -> Command { try await handler.createCommand(command: command) }
+
     // MARK: - Layouts
 
     func deviceLayout(_ id: Int32) -> LayoutModel { LayoutModel(editor: handler.deviceLayoutEditor(id: id)) }

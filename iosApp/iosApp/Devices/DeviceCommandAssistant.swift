@@ -13,10 +13,20 @@ struct DeviceCommandAssistant: View {
 
     @State private var device: Device
     @State private var step: AssistantStep = AssistantStepCompanion.shared.first
+    @State private var creating: RemoteButton?
+    @State private var reloads = 0
 
     init(device: Device, onClose: @escaping () -> Void) {
         self.onClose = onClose
         _device = State(initialValue: device)
+    }
+
+    private var commandGroup: CommandGroupType? {
+        switch onEnum(of: step) {
+        case .intro(let intro): intro.group
+        case .commands(let commands): commands.group
+        case .done: nil
+        }
     }
 
     @Sendable
@@ -61,7 +71,15 @@ struct DeviceCommandAssistant: View {
                     .padding(.vertical, 8)
             }
         }
-        .task(id: String(describing: step), refreshDevice)
+        .task(id: "\(String(describing: step))-\(reloads)", refreshDevice)
+        .navigationDestination(item: $creating) { button in
+            if let group = commandGroup {
+                CreateCommandView(device: device, group: group, button: button) {
+                    creating = nil
+                    reloads += 1
+                }
+            }
+        }
     }
 
     // MARK: Steps
@@ -104,7 +122,14 @@ struct DeviceCommandAssistant: View {
         if !available.isEmpty {
             Section("Available Commands") {
                 ForEach(available, id: \.self) { button in
-                    Text(button.displayName).foregroundStyle(.secondary)
+                    Button { creating = button } label: {
+                        HStack {
+                            Text(button.displayName)
+                            Spacer()
+                            Image(systemName: "plus")
+                        }
+                    }
+                    .foregroundStyle(.primary)
                 }
             }
         }

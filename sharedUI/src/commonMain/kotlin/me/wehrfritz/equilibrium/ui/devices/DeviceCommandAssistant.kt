@@ -42,6 +42,7 @@ import me.wehrfritz.equilibrium.api.AssistantStep
 import me.wehrfritz.equilibrium.api.CommandGroupType
 import me.wehrfritz.equilibrium.api.Command
 import me.wehrfritz.equilibrium.api.Device
+import me.wehrfritz.equilibrium.api.RemoteButton
 import me.wehrfritz.equilibrium.api.availableButtons
 import me.wehrfritz.equilibrium.api.commandsIn
 import me.wehrfritz.equilibrium.api.descriptionText
@@ -66,9 +67,10 @@ fun DeviceCommandAssistant(initial: Device, onDone: () -> Unit, onError: (String
     val session = LocalEquilibriumSession.current
     var device by remember { mutableStateOf(initial) }
     var step by remember { mutableStateOf<AssistantStep>(AssistantStep.first) }
+    var creating by remember { mutableStateOf<RemoteButton?>(null) }
+    var reloads by remember { mutableStateOf(0) }
 
-    // The device's commands change while the assistant runs, so reload them whenever a group is shown.
-    LaunchedEffect(step) {
+    LaunchedEffect(step, reloads) {
         val id = device.id ?: return@LaunchedEffect
         if (step !is AssistantStep.Commands) return@LaunchedEffect
         try {
@@ -78,6 +80,20 @@ fun DeviceCommandAssistant(initial: Device, onDone: () -> Unit, onError: (String
         } catch (e: Exception) {
             onError("Couldn't refresh device: ${e.message ?: e::class.simpleName}")
         }
+    }
+
+    val button = creating
+    val group = step.group
+    if (button != null && group != null) {
+        CreateCommandScreen(
+            device = device,
+            group = group,
+            button = button,
+            onBack = { creating = null },
+            onSaved = { creating = null; reloads++ },
+            onError = onError,
+        )
+        return
     }
 
     Scaffold(
@@ -107,7 +123,7 @@ fun DeviceCommandAssistant(initial: Device, onDone: () -> Unit, onError: (String
             ) {
                 when (val current = step) {
                     is AssistantStep.Intro -> IntroStep(device, current.group, onAdd = { step = current.next }, onSkip = { step = current.skipped })
-                    is AssistantStep.Commands -> CommandsStep(device, current.group, onNext = { step = current.next }, onError = onError)
+                    is AssistantStep.Commands -> CommandsStep(device, current.group, onCreate = { creating = it }, onNext = { step = current.next }, onError = onError)
                     AssistantStep.Done -> DoneStep(device, onDone)
                 }
             }
@@ -139,7 +155,13 @@ private fun IntroStep(device: Device, group: CommandGroupType, onAdd: () -> Unit
 }
 
 @Composable
-private fun CommandsStep(device: Device, group: CommandGroupType, onNext: () -> Unit, onError: (String) -> Unit) {
+private fun CommandsStep(
+    device: Device,
+    group: CommandGroupType,
+    onCreate: (RemoteButton) -> Unit,
+    onNext: () -> Unit,
+    onError: (String) -> Unit,
+) {
     val session = LocalEquilibriumSession.current
     val scope = rememberCoroutineScope()
     val recorded = device.commandsIn(group)
@@ -177,7 +199,7 @@ private fun CommandsStep(device: Device, group: CommandGroupType, onNext: () -> 
     if (available.isNotEmpty()) {
         SectionLabel("Available Commands")
         available.forEach { button ->
-            ValueRow(button.displayName, "", enabled = false)
+            ValueRow(button.displayName, "") { onCreate(button) }
             HorizontalDivider()
         }
     }

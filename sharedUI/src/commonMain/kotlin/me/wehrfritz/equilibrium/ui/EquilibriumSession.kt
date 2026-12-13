@@ -107,6 +107,8 @@ class EquilibriumSession(
 
     suspend fun deleteCommand(id: Int) = handler.deleteCommand(id)
 
+    suspend fun createCommand(command: Command): Command = handler.createCommand(command)
+
     /** Whether the hub's status report currently lists [device] as powered on. */
     fun isPowered(device: Device, status: StatusReport?): Boolean {
         val id = device.id ?: return false
