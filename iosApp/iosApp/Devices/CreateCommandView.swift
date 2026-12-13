@@ -188,7 +188,7 @@ struct CreateCommandView: View {
             }
 
             switch type {
-            case .ir: infraredSection
+            case .ir: if !isEdit { infraredSection }
             case .bluetooth: bluetoothSection
             case .network: networkSection
             case .integration: integrationSection

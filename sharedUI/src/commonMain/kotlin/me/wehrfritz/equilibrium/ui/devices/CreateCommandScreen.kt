@@ -321,7 +321,7 @@ fun CreateCommandScreen(
                     }
                 }
 
-                CommandType.IR -> {
+                CommandType.IR -> if (!isEdit) {
                     SectionLabel("Infrared Command")
                     val response = irResponse
                     if (response != null) {
