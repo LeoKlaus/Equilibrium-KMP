@@ -1,19 +1,6 @@
 package me.wehrfritz.equilibrium.ui.layout
 
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.filled.Block
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.draw.clip
-import kotlinx.coroutines.CancellationException
-import me.wehrfritz.equilibrium.api.UserImage
-import me.wehrfritz.equilibrium.ui.LocalEquilibriumSession
-import me.wehrfritz.equilibrium.ui.components.HubGlyph
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.runtime.rememberCoroutineScope
-import kotlinx.coroutines.launch
-import me.wehrfritz.equilibrium.ui.components.rememberImagePicker
+import me.wehrfritz.equilibrium.ui.components.ImagePickerRow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -88,37 +75,6 @@ internal fun SlotEditSheet(
     var iconId by remember { mutableStateOf(slot?.iconId) }
     var symbol by remember { mutableStateOf(slot?.symbol) }
     var picking by remember { mutableStateOf(false) }
-    val session = LocalEquilibriumSession.current
-    val scope = rememberCoroutineScope()
-    var images by remember { mutableStateOf<List<UserImage>>(emptyList()) }
-    var uploading by remember { mutableStateOf(false) }
-    var uploadError by remember { mutableStateOf<String?>(null) }
-    val pickImage = rememberImagePicker { picked ->
-        scope.launch {
-            uploading = true
-            try {
-                val image = session.uploadImage(picked)
-                images = images + image
-                iconId = image.id
-                symbol = null
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                uploadError = "Couldn't upload image: ${e.message ?: e::class.simpleName}"
-            } finally {
-                uploading = false
-            }
-        }
-    }
-    LaunchedEffect(Unit) {
-        images = try {
-            session.loadImages()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            emptyList()
-        }
-    }
     val removable = slot != null && (component is LayoutComponent.Dpad || component is LayoutComponent.Rocker || component is LayoutComponent.Transport)
 
     fun apply(command: Int?) {
@@ -169,30 +125,13 @@ internal fun SlotEditSheet(
                     }
                     item { SheetHeader("Icon") }
                     item {
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            item {
-                                ImageChoice(selected = iconId == null && symbol == null, onClick = { iconId = null; symbol = null }) {
-                                    Icon(Icons.Filled.Block, "No icon", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                            }
-                            if (pickImage != null) {
-                                item {
-                                    ImageChoice(selected = false, onClick = { if (!uploading) pickImage() }) {
-                                        if (uploading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                                        else Icon(Icons.Filled.Add, "Upload icon", tint = MaterialTheme.colorScheme.primary)
-                                    }
-                                }
-                            }
-                            items(images, key = { it.id ?: it.hashCode() }) { image ->
-                                val id = image.id ?: return@items
-                                ImageChoice(selected = id == iconId, onClick = { iconId = id; symbol = null }) {
-                                    HubGlyph(id, image.filename, 40.dp)
-                                }
-                            }
-                        }
-                    }
-                    uploadError?.let { message ->
-                        item { Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                        ImagePickerRow(
+                            selectedId = iconId,
+                            noneSelected = iconId == null && symbol == null,
+                            noneDescription = "No icon",
+                            uploadDescription = "Upload icon",
+                            onSelect = { iconId = it; symbol = null },
+                        )
                     }
                     item {
                         SheetCard {
@@ -239,20 +178,6 @@ internal fun SlotEditSheet(
             }
         }
     }
-}
-
-@Composable
-private fun ImageChoice(selected: Boolean, onClick: () -> Unit, content: @Composable () -> Unit) {
-    val shape = RoundedCornerShape(14.dp)
-    Box(
-        Modifier
-            .size(60.dp)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh, shape)
-            .then(if (selected) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, shape) else Modifier)
-            .clip(shape)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) { content() }
 }
 
 @Composable

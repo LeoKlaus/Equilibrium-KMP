@@ -38,16 +38,18 @@ import me.wehrfritz.equilibrium.api.Device
 import me.wehrfritz.equilibrium.api.DeviceType
 import me.wehrfritz.equilibrium.api.deviceTypeDisplayOrder
 import me.wehrfritz.equilibrium.api.displayName
+import me.wehrfritz.equilibrium.api.examples
 import me.wehrfritz.equilibrium.ui.LocalEquilibriumSession
 import me.wehrfritz.equilibrium.ui.components.Caption
+import me.wehrfritz.equilibrium.ui.components.ImagePickerRow
 import me.wehrfritz.equilibrium.ui.components.OptionRow
 import me.wehrfritz.equilibrium.ui.components.SectionLabel
 import me.wehrfritz.equilibrium.ui.components.ValueRow
 
 /**
  * Ported (scaled back) from `Assistant/BasicDeviceCreationView.swift`. Name,
- * manufacturer, model and type are editable; the image and bluetooth rows are
- * read-only until those pickers are ported. Saving returns to the previous screen
+ * manufacturer, model, type and image are editable; the bluetooth row is
+ * read-only until its picker is ported. Saving returns to the previous screen
  * (the original continues into the `DeviceCommandAssistant`, not ported yet).
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -66,6 +68,7 @@ fun CreateDeviceScreen(
     var manufacturer by remember { mutableStateOf(existing?.manufacturer ?: "") }
     var model by remember { mutableStateOf(existing?.model ?: "") }
     var type by remember { mutableStateOf(existing?.type ?: DeviceType.OTHER) }
+    var imageId by remember { mutableStateOf(existing?.imageId ?: existing?.image?.id) }
     var saving by remember { mutableStateOf(false) }
     var pickingType by remember { mutableStateOf(false) }
 
@@ -78,7 +81,7 @@ fun CreateDeviceScreen(
             model = model.ifEmpty { null },
             type = type,
             bluetoothAddress = existing?.bluetoothAddress,
-            imageId = existing?.image?.id,
+            imageId = imageId,
         )
         scope.launch {
             try {
@@ -136,7 +139,7 @@ fun CreateDeviceScreen(
             Caption("Select the type that best fits your device. This information will be used to automatically suggest key maps for your remote.")
 
             SectionLabel("Image")
-            ValueRow("Image", existing?.image?.filename ?: "None", enabled = false)
+            ImagePickerRow(selectedId = imageId, onSelect = { imageId = it })
 
             SectionLabel("Bluetooth Device")
             ValueRow("Device", existing?.bluetoothAddress ?: "None", enabled = false)
@@ -169,7 +172,7 @@ fun CreateDeviceScreen(
             text = {
                 Column {
                     deviceTypeDisplayOrder.forEach { option ->
-                        OptionRow(option.displayName, option == type) {
+                        OptionRow(option.displayName, option == type, supporting = option.examples) {
                             type = option
                             pickingType = false
                         }

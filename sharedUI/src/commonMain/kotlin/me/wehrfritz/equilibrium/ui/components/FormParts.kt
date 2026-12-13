@@ -2,6 +2,7 @@ package me.wehrfritz.equilibrium.ui.components
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -61,12 +62,17 @@ fun ValueRow(label: String, value: String, enabled: Boolean = true, onClick: (()
 }
 
 @Composable
-fun OptionRow(text: String, selected: Boolean, onClick: () -> Unit) {
+fun OptionRow(text: String, selected: Boolean, supporting: String? = null, onClick: () -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth().selectable(selected = selected, onClick = onClick).padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         RadioButton(selected = selected, onClick = onClick)
-        Text(text, modifier = Modifier.padding(start = 8.dp))
+        Column(Modifier.padding(start = 8.dp)) {
+            Text(text)
+            if (supporting != null) {
+                Text(supporting, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
     }
 }

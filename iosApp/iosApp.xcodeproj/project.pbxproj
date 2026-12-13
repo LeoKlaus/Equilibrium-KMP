@@ -8,8 +8,6 @@
 
 /* Begin PBXBuildFile section */
 		4A6CB03930CD759D00A7A1C4 /* EasyErrorHandling in Frameworks */ = {isa = PBXBuildFile; productRef = 4A6CB03830CD759D00A7A1C4 /* EasyErrorHandling */; };
-		4A8A65D43056D842006585A7 /* EasyErrorHandling in Frameworks */ = {isa = PBXBuildFile; productRef = 4A8A65D33056D842006585A7 /* EasyErrorHandling */; };
-		4ACA00CF304474AB00528F39 /* EasyErrorHandling in Frameworks */ = {isa = PBXBuildFile; productRef = 4ACA00CE304474AB00528F39 /* EasyErrorHandling */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -17,7 +15,7 @@
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
-		D75393E8FC6972F6D3840CCD /* Exceptions for "iosApp" folder in "iosApp" target */ = {
+		D75393E8FC6972F6D3840CCD /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Info.plist,
@@ -29,13 +27,21 @@
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		298ECA935B2D9EA54CA59597 /* Configuration */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			explicitFileTypes = {
+			};
+			explicitFolders = (
+			);
 			path = Configuration;
 			sourceTree = "<group>";
 		};
 		D840C42F317025D53A4B5785 /* iosApp */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
-				D75393E8FC6972F6D3840CCD /* Exceptions for "iosApp" folder in "iosApp" target */,
+				D75393E8FC6972F6D3840CCD /* PBXFileSystemSynchronizedBuildFileExceptionSet */,
+			);
+			explicitFileTypes = {
+			};
+			explicitFolders = (
 			);
 			path = iosApp;
 			sourceTree = "<group>";
@@ -48,8 +54,6 @@
 			buildActionMask = 2147483647;
 			files = (
 				4A6CB03930CD759D00A7A1C4 /* EasyErrorHandling in Frameworks */,
-				4A8A65D43056D842006585A7 /* EasyErrorHandling in Frameworks */,
-				4ACA00CF304474AB00528F39 /* EasyErrorHandling in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -94,8 +98,6 @@
 			);
 			name = iosApp;
 			packageProductDependencies = (
-				4ACA00CE304474AB00528F39 /* EasyErrorHandling */,
-				4A8A65D33056D842006585A7 /* EasyErrorHandling */,
 				4A6CB03830CD759D00A7A1C4 /* EasyErrorHandling */,
 			);
 			productName = iosApp;
@@ -427,14 +429,6 @@
 		4A6CB03830CD759D00A7A1C4 /* EasyErrorHandling */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 4A6CB03730CD759D00A7A1C4 /* XCRemoteSwiftPackageReference "EasyErrorHandling" */;
-			productName = EasyErrorHandling;
-		};
-		4A8A65D33056D842006585A7 /* EasyErrorHandling */ = {
-			isa = XCSwiftPackageProductDependency;
-			productName = EasyErrorHandling;
-		};
-		4ACA00CE304474AB00528F39 /* EasyErrorHandling */ = {
-			isa = XCSwiftPackageProductDependency;
 			productName = EasyErrorHandling;
 		};
 /* End XCSwiftPackageProductDependency section */

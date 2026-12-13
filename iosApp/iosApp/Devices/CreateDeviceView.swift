@@ -3,8 +3,8 @@ import SwiftUI
 import EasyErrorHandling
 
 /// Ported from `Assistant/BasicDeviceCreationView.swift`. Name / manufacturer / model /
-/// type are editable; image and bluetooth rows are read-only until those pickers are
-/// ported. Creating a device dismisses afterwards (the original continues into the
+/// type / image are editable; the bluetooth row is read-only until its picker is ported.
+/// Creating a device dismisses afterwards (the original continues into the
 /// `DeviceCommandAssistant`, which is not ported yet).
 struct CreateDeviceView: View {
 
@@ -14,35 +14,35 @@ struct CreateDeviceView: View {
 
     private let isEditView: Bool
     private let deviceId: KotlinInt?
-    private let image: UserImage?
     private let bluetoothAddress: String?
 
     @State private var name: String
     @State private var manufacturer: String
     @State private var model: String
     @State private var type: DeviceType
+    @State private var imageId: KotlinInt?
     @State private var isSaving = false
 
     init() {
         isEditView = false
         deviceId = nil
-        image = nil
         bluetoothAddress = nil
         _name = State(initialValue: "")
         _manufacturer = State(initialValue: "")
         _model = State(initialValue: "")
         _type = State(initialValue: .other)
+        _imageId = State(initialValue: nil)
     }
 
     init(device: Device) {
         isEditView = true
         deviceId = device.id
-        image = device.image
         bluetoothAddress = device.bluetoothAddress
         _name = State(initialValue: device.name)
         _manufacturer = State(initialValue: device.manufacturer ?? "")
         _model = State(initialValue: device.model ?? "")
         _type = State(initialValue: device.type)
+        _imageId = State(initialValue: device.imageId ?? device.image?.id)
     }
 
     private func saveDevice() {
@@ -55,7 +55,7 @@ struct CreateDeviceView: View {
             type: type,
             bluetoothAddress: bluetoothAddress,
             image: nil,
-            imageId: image?.id,
+            imageId: imageId,
             commands: nil,
             scenes: nil,
             macros: nil
@@ -81,9 +81,19 @@ struct CreateDeviceView: View {
                 TextField("Name", text: $name)
                 TextField("Manufacturer", text: $manufacturer)
                 TextField("Model", text: $model)
-                Picker("Type", selection: $type) {
-                    ForEach(DeviceExtensionsKt.deviceTypeDisplayOrder, id: \.self) { type in
-                        Text(type.displayName).tag(type)
+                LabeledContent("Type") {
+                    Menu {
+                        ForEach(DeviceExtensionsKt.deviceTypeDisplayOrder, id: \.self) { option in
+                            Toggle(isOn: Binding(get: { type == option }, set: { _ in type = option })) {
+                                Text(option.displayName)
+                                Text(option.examples)
+                            }
+                        }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text(type.displayName)
+                            Image(systemName: "chevron.up.chevron.down").font(.footnote)
+                        }
                     }
                 }
             } footer: {
@@ -91,7 +101,7 @@ struct CreateDeviceView: View {
             }
 
             Section("Image") {
-                LabeledContent("Image", value: image?.filename ?? "None")
+                ImagePickerRow(selectedId: imageId) { imageId = $0 }
             }
 
             Section {

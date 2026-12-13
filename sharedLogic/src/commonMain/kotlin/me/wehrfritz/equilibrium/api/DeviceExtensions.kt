@@ -12,6 +12,16 @@ val DeviceType.displayName: String
         DeviceType.OTHER -> "Other"
     }
 
+/** A few typical devices of the type, to help choosing one. */
+val DeviceType.examples: String
+    get() = when (this) {
+        DeviceType.DISPLAY -> "e.g. TV, projector"
+        DeviceType.AMPLIFIER -> "e.g. AV receiver, soundbar"
+        DeviceType.PLAYER -> "e.g. Apple TV, Roku, Playstation"
+        DeviceType.INTEGRATION -> "e.g. lights, shades"
+        DeviceType.OTHER -> "Everything else"
+    }
+
 /** Order shown in pickers, matching the Swift `allCases`. */
 val deviceTypeDisplayOrder: List<DeviceType> = listOf(
     DeviceType.DISPLAY,

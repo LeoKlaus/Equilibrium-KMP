@@ -17,7 +17,6 @@ struct EditedSlot: Identifiable {
 struct SlotEditSheet: View {
 
     @Environment(\.dismiss) private var dismiss
-    @Environment(HubSession.self) private var session
 
     let component: LayoutComponent
     let key: String
@@ -28,7 +27,6 @@ struct SlotEditSheet: View {
     @State private var label: String
     @State private var iconId: KotlinInt?
     @State private var symbol: String?
-    @State private var icons: [UserImage] = []
 
     private let slot: Slot?
 
@@ -88,7 +86,6 @@ struct SlotEditSheet: View {
                     }
                 }
             }
-            .task { icons = (try? await session.loadImages()) ?? [] }
             .navigationTitle("\(component.displayName) – \(slotName)")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -110,36 +107,15 @@ struct SlotEditSheet: View {
     }
 
     private var iconPicker: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 12) {
-                iconChoice(selected: iconId == nil && symbol == nil, id: nil) { Image(systemName: "nosign").foregroundStyle(.secondary) }
-                ImageUploadMenu { image in
-                    icons.append(image)
-                    iconId = image.id
-                    symbol = nil
-                } label: {
-                    Image(systemName: "plus")
-                        .foregroundStyle(.tint)
-                        .frame(width: 48, height: 48)
-                        .background(RoundedRectangle(cornerRadius: 10).fill(.quinary))
-                }
-                .accessibilityLabel("Upload icon")
-                ForEach(icons, id: \.id) { icon in
-                    iconChoice(selected: icon.id == iconId, id: icon.id) { ImageView(image: icon).padding(6) }
-                }
-            }
-            .padding(.vertical, 4)
+        ImagePickerRow(
+            selectedId: iconId,
+            noneSelected: iconId == nil && symbol == nil,
+            noneLabel: "No icon",
+            uploadLabel: "Upload icon"
+        ) { id in
+            iconId = id
+            symbol = nil
         }
-    }
-
-    private func iconChoice<Content: View>(selected: Bool, id: KotlinInt?, @ViewBuilder content: () -> Content) -> some View {
-        Button { iconId = id; symbol = nil } label: {
-            content()
-                .frame(width: 48, height: 48)
-                .background(RoundedRectangle(cornerRadius: 10).fill(.quinary))
-                .overlay { if selected { RoundedRectangle(cornerRadius: 10).strokeBorder(Color.accentColor, lineWidth: 2) } }
-        }
-        .buttonStyle(.plain)
     }
 
     private func option(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
