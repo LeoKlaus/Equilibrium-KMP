@@ -49,6 +49,7 @@ fun DeviceDetailScreen(
     initial: Device,
     onBack: () -> Unit,
     onEdit: (Device) -> Unit,
+    onCommands: (Device) -> Unit,
     onError: (String) -> Unit,
 ) {
     val session = LocalEquilibriumSession.current
@@ -129,6 +130,7 @@ fun DeviceDetailScreen(
                             detailsLabel = "Edit device",
                             onEditLayout = { run({ editor.startEditing() }, "Couldn't start editing") },
                             onEditDetails = { onEdit(device) },
+                            onShowCommands = { onCommands(device) },
                         )
                         if (macros.isNotEmpty()) {
                             IconButton(onClick = { macrosMenu = true }) {

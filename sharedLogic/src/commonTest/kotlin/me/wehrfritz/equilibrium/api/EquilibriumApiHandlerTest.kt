@@ -72,6 +72,27 @@ class EquilibriumApiHandlerTest {
     }
 
     @Test
+    fun patchSendsClearedFieldsAsExplicitNulls() = runTest {
+        val api = handler { req -> json((req.body as TextContent).text) }
+
+        api.patch<Device>(ApiEndpoint.Device(3), Device(id = 3, name = "TV", type = DeviceType.DISPLAY))
+
+        val sent = (recorded.single().body as TextContent).text
+        assertTrue("\"symbol\":null" in sent, sent)
+        assertTrue("\"bluetooth_address\":null" in sent, sent)
+        assertTrue("\"image_id\":null" in sent, sent)
+    }
+
+    @Test
+    fun postStillOmitsNulls() = runTest {
+        val api = handler { req -> json((req.body as TextContent).text) }
+
+        api.post<Device>(ApiEndpoint.Devices, Device(name = "TV", type = DeviceType.DISPLAY))
+
+        assertTrue("symbol" !in (recorded.single().body as TextContent).text)
+    }
+
+    @Test
     fun putSendsTheBodyAndDecodesADifferentResponseType() = runTest {
         val api = handler { json("""{"is_default":false,"layout":{"pages":[{"id":"p","columns":5,"rows":1}]}}""") }
         val layout = Layout(pages = listOf(LayoutPage("p", 5, 1)))

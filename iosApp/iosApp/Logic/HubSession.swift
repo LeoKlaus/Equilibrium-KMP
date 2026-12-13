@@ -173,6 +173,9 @@ final class HubSession {
     @discardableResult
     func createCommand(_ command: Command) async throws -> Command { try await handler.createCommand(command: command) }
 
+    @discardableResult
+    func updateCommand(_ command: Command) async throws -> Command { try await handler.updateCommand(command: command) }
+
     func recordIrCommand(_ command: Command, onResponse: @escaping (IrResponse) -> Void) async throws {
         try await handler.createIrCommand(command: command, onResponse: onResponse)
     }

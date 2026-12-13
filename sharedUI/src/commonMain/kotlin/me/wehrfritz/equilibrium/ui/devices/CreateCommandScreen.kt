@@ -31,7 +31,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.toMutableStateList
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -45,6 +46,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import me.wehrfritz.equilibrium.api.BluetoothMediaKey
+import me.wehrfritz.equilibrium.api.Command
+import me.wehrfritz.equilibrium.api.buttons
+import me.wehrfritz.equilibrium.api.commandGroupDisplayOrder
 import me.wehrfritz.equilibrium.api.CommandDraft
 import me.wehrfritz.equilibrium.api.CommandType
 import me.wehrfritz.equilibrium.api.CommonBluetoothKey
@@ -84,41 +88,61 @@ private val IntegrationAction.label: String
     }
 
 /**
- * Ported from `Commands/CreateCommandView.swift`. Creates a command for one [button] of [device]; the device,
- * group and button are fixed by where the form is opened from, so only the name and the type-specific settings
- * are asked for. Infrared commands are recorded from the original remote instead of saved.
+ * Ported from `Commands/CreateCommandView.swift` and `EditCommandView.swift`. Without [existing] it creates a
+ * command for one [button] of [device]; the device, group and button are fixed by where the form is opened
+ * from, so only the name and the type-specific settings are asked for. Infrared commands are recorded from the
+ * original remote instead of saved. With [existing] it edits that command: the device, group and button can be
+ * changed too, but not the type, and an infrared command keeps its recorded signal.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CreateCommandScreen(
-    device: Device,
+    device: Device?,
     group: CommandGroupType,
     button: RemoteButton,
     onBack: () -> Unit,
     onSaved: () -> Unit,
     onError: (String) -> Unit,
+    existing: Command? = null,
 ) {
     val session = LocalEquilibriumSession.current
     val scope = rememberCoroutineScope()
-    val deviceId = device.id ?: return
+    val isEdit = existing != null
+    val initial = remember { existing?.let(CommandDraft::from) ?: CommandDraft(device?.id, group, button) }
+    var devices by remember { mutableStateOf(listOfNotNull(device)) }
 
-    var name by remember { mutableStateOf("") }
-    var type by remember { mutableStateOf(CommandType.IR) }
-    var btKeyIsMedia by remember { mutableStateOf(false) }
-    var btKey by remember { mutableStateOf(CommonBluetoothKey.UP) }
-    var btMediaKey by remember { mutableStateOf(BluetoothMediaKey.PLAY) }
-    var btCustomKey by remember { mutableStateOf("") }
-    var host by remember { mutableStateOf("") }
-    var method by remember { mutableStateOf(HttpMethod.GET) }
-    var body by remember { mutableStateOf("") }
-    val headers = remember { mutableStateListOf<CustomHeader>() }
-    var integrationAction by remember { mutableStateOf(IntegrationAction.TOGGLE_LIGHT) }
-    var integrationEntity by remember { mutableStateOf("") }
+    LaunchedEffect(isEdit) {
+        if (!isEdit) return@LaunchedEffect
+        try {
+            devices = session.loadDevices()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+        }
+    }
+
+    var deviceId by remember { mutableStateOf(initial.deviceId) }
+    var group by remember { mutableStateOf(initial.group) }
+    var button by remember { mutableStateOf(initial.button) }
+    var name by remember { mutableStateOf(initial.name) }
+    var type by remember { mutableStateOf(initial.type) }
+    var btKeyIsMedia by remember { mutableStateOf(initial.btKeyIsMedia) }
+    var btKey by remember { mutableStateOf(initial.btKey) }
+    var btMediaKey by remember { mutableStateOf(initial.btMediaKey) }
+    var btCustomKey by remember { mutableStateOf(initial.btCustomKey) }
+    var host by remember { mutableStateOf(initial.host) }
+    var method by remember { mutableStateOf(initial.method) }
+    var body by remember { mutableStateOf(initial.body) }
+    val headers = remember { initial.headers.toMutableStateList() }
+    var integrationAction by remember { mutableStateOf(initial.integrationAction) }
+    var integrationEntity by remember { mutableStateOf(initial.integrationEntity) }
+    val selectedDevice = devices.firstOrNull { it.id == deviceId }
     var saving by remember { mutableStateOf(false) }
     var irResponse by remember { mutableStateOf<IrResponse?>(null) }
     var recording by remember { mutableStateOf<Job?>(null) }
 
     val draft = CommandDraft(deviceId, group, button).also {
+        it.id = existing?.id
         it.name = name
         it.type = type
         it.btKeyIsMedia = btKeyIsMedia
@@ -137,12 +161,12 @@ fun CreateCommandScreen(
         saving = true
         scope.launch {
             try {
-                session.createCommand(draft.toCommand())
+                if (isEdit) session.updateCommand(draft.toCommand()) else session.createCommand(draft.toCommand())
                 onSaved()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                onError("Couldn't create command: ${e.message ?: e::class.simpleName}")
+                onError("Couldn't save command: ${e.message ?: e::class.simpleName}")
             } finally {
                 saving = false
             }
@@ -176,7 +200,7 @@ fun CreateCommandScreen(
         contentWindowInsets = WindowInsets(0),
         topBar = {
             TopAppBar(
-                title = { Text("New Command") },
+                title = { Text(if (isEdit) "Edit Command" else "New Command") },
                 navigationIcon = { IconButton(onClick = { recording?.cancel(); onBack() }) { Icon(Icons.Filled.Close, "Cancel") } },
             )
         },
@@ -193,12 +217,22 @@ fun CreateCommandScreen(
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
-            ValueRow("Device", device.name, enabled = false)
-            ValueRow("Command group", group.displayName, enabled = false)
-            ValueRow("Button", button.displayName, enabled = false)
+            if (isEdit) {
+                ChoiceRow("Device", deviceId, listOf<Int?>(null) + devices.map { it.id }, { id -> devices.firstOrNull { it.id == id }?.name ?: "None" }) { deviceId = it }
+                ChoiceRow("Command group", group, commandGroupDisplayOrder, { it.displayName }) {
+                    group = it
+                    if (button !in it.buttons) button = it.buttons.first()
+                }
+                ChoiceRow("Button", button, group.buttons.let { if (button in it) it else it + button }, { it.displayName }) { button = it }
+            } else {
+                ValueRow("Device", device?.name ?: "None", enabled = false)
+                ValueRow("Command group", group.displayName, enabled = false)
+                ValueRow("Button", button.displayName, enabled = false)
+            }
             Caption("Setting the correct button allows Equilibrium to automatically suggest key maps for scenes.")
 
-            ChoiceRow("Type", type, creatableTypes, { it.label }) { type = it }
+            if (isEdit) ValueRow("Type", type.label, enabled = false)
+            else ChoiceRow("Type", type, creatableTypes, { it.label }) { type = it }
 
             when (type) {
                 CommandType.BLUETOOTH -> {
@@ -218,7 +252,7 @@ fun CreateCommandScreen(
                             )
                         }
                     }
-                    if (device.bluetoothAddress.isNullOrEmpty()) {
+                    if ((selectedDevice ?: device)?.bluetoothAddress.isNullOrEmpty()) {
                         Text(
                             "This device has no associated Bluetooth address! You can still create this command, but you might need to configure the connection for it to work.",
                             style = MaterialTheme.typography.bodySmall,
@@ -310,7 +344,7 @@ fun CreateCommandScreen(
 
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
 
-            if (type == CommandType.IR) {
+            if (type == CommandType.IR && !isEdit) {
                 val busy = recording != null
                 Button(onClick = ::record, enabled = !busy && irResponse != IrResponse.DONE, modifier = Modifier.fillMaxWidth()) {
                     Text(if (irResponse?.isFailure == true) "Try Again" else "Start Recording ${draft.resolvedName}")

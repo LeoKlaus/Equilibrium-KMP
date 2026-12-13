@@ -4,15 +4,16 @@ import EasyErrorHandling
 extension View {
 
     /// Adds the layout editing controls to a detail screen: a pencil menu that starts editing (or
-    /// opens `details`; omitted when not `editable`), and cancel / reset / save while a layout is being edited.
+    /// opens `details` or `commands`; omitted when not `editable`), and cancel / reset / save while a layout is being edited.
     func layoutEditing<Details: View>(
         _ model: LayoutModel?,
         title: String,
         detailsLabel: String,
         editable: Bool = true,
+        commands: (() -> AnyView)? = nil,
         @ViewBuilder details: @escaping () -> Details
     ) -> some View {
-        modifier(LayoutEditing(model: model, title: title, detailsLabel: detailsLabel, editable: editable, details: details))
+        modifier(LayoutEditing(model: model, title: title, detailsLabel: detailsLabel, editable: editable, commands: commands, details: details))
     }
 }
 
@@ -22,9 +23,11 @@ private struct LayoutEditing<Details: View>: ViewModifier {
     let title: String
     let detailsLabel: String
     let editable: Bool
+    let commands: (() -> AnyView)?
     @ViewBuilder let details: () -> Details
 
     @State private var showDetails = false
+    @State private var showCommands = false
     @State private var confirmReset = false
 
     private var editing: Bool { model?.isEditing == true }
@@ -45,11 +48,16 @@ private struct LayoutEditing<Details: View>: ViewModifier {
             .navigationTitle(editing ? "Edit layout" : title)
             .navigationBarBackButtonHidden(editing)
             .navigationDestination(isPresented: $showDetails, destination: details)
+            .navigationDestination(isPresented: $showCommands) { commands?() }
             .toolbar {
                 if editing {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button { model?.cancel() } label: { Image(systemName: "xmark") }
-                            .accessibilityLabel("Cancel")
+                        Button {
+                            model?.cancel()
+                        } label: {
+                            Image(systemName: "xmark")
+                        }
+                        .accessibilityLabel("Cancel")
                     }
                     if model?.isDefault == false {
                         ToolbarItem(placement: .primaryAction) {
@@ -63,18 +71,23 @@ private struct LayoutEditing<Details: View>: ViewModifier {
                         }
                     }
                     ToolbarItem(placement: .confirmationAction) {
-                        Button { run("saving layout") { try await $0.save() } } label: { Image(systemName: "checkmark") }
-                            .accessibilityLabel("Save")
+                        Button {
+                            run("saving layout") { try await $0.save() }
+                        } label: {
+                            Label("Save", systemImage: "checkmark")
+                        }
                     }
                 } else if editable {
                     ToolbarItem(placement: .primaryAction) {
                         Menu {
                             Button("Edit layout", systemImage: "rectangle.3.group") { run("starting layout editing") { try await $0.startEditing() } }
                             Button(detailsLabel, systemImage: "square.and.pencil") { showDetails = true }
+                            if commands != nil {
+                                Button("Commands", systemImage: "list.bullet") { showCommands = true }
+                            }
                         } label: {
-                            Image(systemName: "pencil")
+                            Label("Edit", systemImage: "pencil")
                         }
-                        .accessibilityLabel("Edit")
                     }
                 }
             }

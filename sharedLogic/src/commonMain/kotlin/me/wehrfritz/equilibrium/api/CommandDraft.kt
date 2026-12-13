@@ -7,7 +7,8 @@ package me.wehrfritz.equilibrium.api
  * An infrared command has no extra fields: the hub records its signal from the original remote after the
  * command is sent to it (see [IrResponse]).
  */
-class CommandDraft(val deviceId: Int, val group: CommandGroupType, val button: RemoteButton) {
+class CommandDraft(var deviceId: Int?, var group: CommandGroupType, var button: RemoteButton) {
+    var id: Int? = null
     var name: String = ""
     var type: CommandType = CommandType.IR
 
@@ -45,7 +46,7 @@ class CommandDraft(val deviceId: Int, val group: CommandGroupType, val button: R
 
     fun toCommand(): Command {
         require(isValid) { "Incomplete $type command" }
-        val base = Command(name = resolvedName, button = button, type = type, commandGroup = group, deviceId = deviceId)
+        val base = Command(id = id, name = resolvedName, button = button, type = type, commandGroup = group, deviceId = deviceId)
         return when (type) {
             CommandType.BLUETOOTH ->
                 if (btKeyIsMedia) base.copy(btMediaAction = btMediaKey.wireValue)
@@ -66,6 +67,30 @@ class CommandDraft(val deviceId: Int, val group: CommandGroupType, val button: R
     }
 
     companion object {
+        fun from(command: Command): CommandDraft = CommandDraft(command.deviceId ?: command.device?.id, command.commandGroup, command.button).apply {
+            id = command.id
+            name = command.name
+            type = command.type
+
+            command.btMediaAction?.let { wire ->
+                btKeyIsMedia = true
+                BluetoothMediaKey.fromWireValue(wire)?.let { btMediaKey = it }
+            }
+            command.btAction?.let { wire ->
+                val known = CommonBluetoothKey.fromWireValue(wire)
+                btKey = known ?: CommonBluetoothKey.OTHER
+                if (known == null) btCustomKey = wire
+            }
+
+            host = command.host.orEmpty()
+            method = command.method ?: HttpMethod.GET
+            body = command.body.orEmpty()
+            headers = command.headers.orEmpty().toCustomHeaders()
+
+            command.integrationAction?.let { integrationAction = it }
+            integrationEntity = command.integrationEntity.orEmpty()
+        }
+
         private val methodsWithBody = setOf(HttpMethod.POST, HttpMethod.PATCH, HttpMethod.PUT)
     }
 }

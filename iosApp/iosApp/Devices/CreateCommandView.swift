@@ -2,10 +2,11 @@ import SharedLogic
 import SwiftUI
 import EasyErrorHandling
 
-/// Ported from `Commands/CreateCommandView.swift`. Creates a command for one button of a device; the device,
-/// group and button are fixed by where the form is opened from, so only the name and the type-specific
-/// settings are asked for. Infrared commands are recorded from the
-/// original remote instead of saved.
+/// Ported from `Commands/CreateCommandView.swift` and `EditCommandView.swift`. Without `existing` it creates a
+/// command for one button of a device; the device, group and button are fixed by where the form is opened
+/// from, so only the name and the type-specific settings are asked for. Infrared commands are recorded from
+/// the original remote instead of saved. With `existing` it edits that command: the device, group and button
+/// can be changed too, but not the type, and an infrared command keeps its recorded signal.
 struct CreateCommandView: View {
 
     private struct HeaderRow: Identifiable {
@@ -17,32 +18,63 @@ struct CreateCommandView: View {
     @Environment(HubSession.self) private var session
     @EnvironmentObject private var errorHandler: ErrorHandler
 
-    let device: Device
-    let group: CommandGroupType
-    let button: RemoteButton
+    let device: Device?
+    let existing: Command?
     let onSaved: () -> Void
 
-    @State private var name = ""
-    @State private var type: CommandType = .ir
-    @State private var btKeyIsMedia = false
-    @State private var btKey: CommonBluetoothKey = .up
-    @State private var btMediaKey: BluetoothMediaKey = .play
-    @State private var btCustomKey = ""
-    @State private var host = ""
-    @State private var method: HttpMethod = .get
-    @State private var requestBody = ""
-    @State private var headers: [HeaderRow] = []
-    @State private var integrationAction: IntegrationAction = .toggleLight
-    @State private var integrationEntity = ""
+    @State private var devices: [Device] = []
+    @State private var deviceId: KotlinInt?
+    @State private var group: CommandGroupType
+    @State private var button: RemoteButton
+    @State private var name: String
+    @State private var type: CommandType
+    @State private var btKeyIsMedia: Bool
+    @State private var btKey: CommonBluetoothKey
+    @State private var btMediaKey: BluetoothMediaKey
+    @State private var btCustomKey: String
+    @State private var host: String
+    @State private var method: HttpMethod
+    @State private var requestBody: String
+    @State private var headers: [HeaderRow]
+    @State private var integrationAction: IntegrationAction
+    @State private var integrationEntity: String
     @State private var isSaving = false
     @State private var irResponse: IrResponse?
     @State private var recording: Task<Void, Never>?
 
+    init(device: Device?, group: CommandGroupType, button: RemoteButton, existing: Command? = nil, onSaved: @escaping () -> Void) {
+        self.device = device
+        self.existing = existing
+        self.onSaved = onSaved
+
+        let initial = existing.map { CommandDraft.companion.from(command: $0) }
+            ?? CommandDraft(deviceId: device?.id, group: group, button: button)
+        _deviceId = State(initialValue: initial.deviceId)
+        _group = State(initialValue: initial.group)
+        _button = State(initialValue: initial.button)
+        _name = State(initialValue: initial.name)
+        _type = State(initialValue: initial.type)
+        _btKeyIsMedia = State(initialValue: initial.btKeyIsMedia)
+        _btKey = State(initialValue: initial.btKey)
+        _btMediaKey = State(initialValue: initial.btMediaKey)
+        _btCustomKey = State(initialValue: initial.btCustomKey)
+        _host = State(initialValue: initial.host)
+        _method = State(initialValue: initial.method)
+        _requestBody = State(initialValue: initial.body)
+        _headers = State(initialValue: initial.headers.map { HeaderRow(header: $0.header, value: $0.value) })
+        _integrationAction = State(initialValue: initial.integrationAction)
+        _integrationEntity = State(initialValue: initial.integrationEntity)
+    }
+
+    private var isEdit: Bool { existing != nil }
+
+    private var selectedDevice: Device? { devices.first { $0.id == deviceId } ?? device }
+
     private static let types: [CommandType] = [.ir, .bluetooth, .network, .integration]
 
     private var draft: CommandDraft? {
-        guard let id = device.id else { return nil }
-        let draft = CommandDraft(deviceId: id.int32Value, group: group, button: button)
+        let draft = CommandDraft(deviceId: deviceId, group: group, button: button)
+        draft.id = existing?.id
         draft.name = name
         draft.type = type
         draft.btKeyIsMedia = btKeyIsMedia
@@ -63,10 +95,14 @@ struct CreateCommandView: View {
         isSaving = true
         Task {
             do {
-                try await session.createCommand(draft.toCommand())
+                if isEdit {
+                    try await session.updateCommand(draft.toCommand())
+                } else {
+                    try await session.createCommand(draft.toCommand())
+                }
                 onSaved()
             } catch {
-                errorHandler.handle(error, while: "creating command")
+                errorHandler.handle(error, while: "saving command")
             }
             isSaving = false
         }
@@ -119,16 +155,35 @@ struct CreateCommandView: View {
         List {
             Section {
                 TextField(button.displayName, text: $name)
-                LabeledContent("Device", value: device.name)
-                LabeledContent("Command group", value: group.displayName)
-                LabeledContent("Button", value: button.displayName)
+                if isEdit {
+                    Picker("Device", selection: $deviceId) {
+                        Text("None").tag(KotlinInt?.none)
+                        ForEach(devices, id: \.self) { Text($0.name).tag($0.id) }
+                    }
+                    Picker("Command group", selection: $group) {
+                        ForEach(RemoteButtonCategoriesKt.commandGroupDisplayOrder, id: \.self) { Text($0.displayName) }
+                    }
+                    Picker("Button", selection: $button) {
+                        ForEach(group.buttons.contains(button) ? group.buttons : group.buttons + [button], id: \.self) {
+                            Text($0.displayName)
+                        }
+                    }
+                } else {
+                    LabeledContent("Device", value: device?.name ?? "None")
+                    LabeledContent("Command group", value: group.displayName)
+                    LabeledContent("Button", value: button.displayName)
+                }
             } footer: {
                 Text("Setting the correct button allows Equilibrium to automatically suggest key maps for scenes.")
             }
 
             Section {
-                Picker("Type", selection: $type) {
-                    ForEach(Self.types, id: \.self) { Text(typeName($0)) }
+                if isEdit {
+                    LabeledContent("Type", value: typeName(type))
+                } else {
+                    Picker("Type", selection: $type) {
+                        ForEach(Self.types, id: \.self) { Text(typeName($0)) }
+                    }
                 }
             }
 
@@ -141,7 +196,7 @@ struct CreateCommandView: View {
             }
 
             Section {
-                if type == .ir {
+                if type == .ir && !isEdit {
                     Button(irResponse?.isFailure == true ? "Try Again" : "Start Recording \(draft?.resolvedName ?? button.displayName)", action: record)
                         .disabled(recording != nil || irResponse == .done)
                 } else {
@@ -153,7 +208,14 @@ struct CreateCommandView: View {
             }
         }
         .onDisappear { recording?.cancel() }
-        .navigationTitle("New Command")
+        .navigationTitle(isEdit ? "Edit Command" : "New Command")
+        .onChange(of: group) { _, group in
+            if !group.buttons.contains(button), let first = group.buttons.first { button = first }
+        }
+        .task {
+            guard isEdit else { return }
+            devices = (try? await session.loadDevices()) ?? []
+        }
         .navigationBarTitleDisplayMode(.inline)
     }
 
@@ -206,7 +268,7 @@ struct CreateCommandView: View {
         } header: {
             Text("Bluetooth Command")
         } footer: {
-            if device.bluetoothAddress?.isEmpty ?? true {
+            if selectedDevice?.bluetoothAddress?.isEmpty ?? true {
                 Text("This device has no associated Bluetooth address! You can still create this command, but you might need to configure the connection for it to work.")
                     .foregroundStyle(.red)
             }

@@ -49,6 +49,8 @@ import kotlinx.coroutines.launch
 import me.wehrfritz.equilibrium.api.Device
 import me.wehrfritz.equilibrium.api.RemoteButton
 import me.wehrfritz.equilibrium.api.commandId
+import me.wehrfritz.equilibrium.api.displayName
+import me.wehrfritz.equilibrium.ui.settings.CommandList
 import me.wehrfritz.equilibrium.ui.LocalEquilibriumSession
 import me.wehrfritz.equilibrium.ui.components.DeleteConfirmDialog
 
@@ -58,6 +60,7 @@ private sealed interface DevicesRoute {
     data class Edit(val device: Device) : DevicesRoute
     data object Create : DevicesRoute
     data class Assistant(val device: Device) : DevicesRoute
+    data class Commands(val device: Device) : DevicesRoute
 }
 
 /**
@@ -89,8 +92,19 @@ fun DevicesScreen(onError: (String) -> Unit) {
             initial = route.device,
             onBack = ::pop,
             onEdit = { push(DevicesRoute.Edit(it)) },
+            onCommands = { push(DevicesRoute.Commands(it)) },
             onError = onError,
         )
+        is DevicesRoute.Commands -> {
+            val session = LocalEquilibriumSession.current
+            CommandList(
+                title = "${route.device.name} Commands",
+                load = { route.device.id?.let { session.loadDevice(it).commands } ?: emptyList() },
+                subtitle = { it.commandGroup.displayName },
+                onBack = ::pop,
+                onError = onError,
+            )
+        }
         is DevicesRoute.Edit -> CreateDeviceScreen(
             existing = route.device,
             onBack = ::pop,

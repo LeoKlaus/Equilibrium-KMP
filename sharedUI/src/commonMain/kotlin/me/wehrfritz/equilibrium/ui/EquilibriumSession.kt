@@ -110,6 +110,8 @@ class EquilibriumSession(
 
     suspend fun createCommand(command: Command): Command = handler.createCommand(command)
 
+    suspend fun updateCommand(command: Command): Command = handler.updateCommand(command)
+
     suspend fun recordIrCommand(command: Command, onResponse: (IrResponse) -> Unit) = handler.createIrCommand(command, onResponse)
 
     fun isPowered(device: Device, status: StatusReport?): Boolean {

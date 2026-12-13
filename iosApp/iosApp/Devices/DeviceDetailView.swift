@@ -60,10 +60,23 @@ struct DeviceDetailView: View {
         )
     }
 
+    private var commandList: some View {
+        CommandListView(
+            title: "\(device.name) Commands",
+            load: {
+                guard let id = device.id else { return [] }
+                return try await session.device(id.int32Value).commands ?? []
+            },
+            subtitle: { $0.commandGroup.displayName }
+        )
+    }
+
     var body: some View {
         content
             .task(getDevice)
-            .layoutEditing(layout, title: device.name, detailsLabel: "Edit device") { CreateDeviceView(device: device) }
+            .layoutEditing(layout, title: device.name, detailsLabel: "Edit device", commands: { AnyView(commandList) }) {
+                CreateDeviceView(device: device)
+            }
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif

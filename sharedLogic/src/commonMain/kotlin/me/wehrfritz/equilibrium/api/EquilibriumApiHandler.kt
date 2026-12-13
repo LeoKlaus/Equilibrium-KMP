@@ -22,10 +22,12 @@ import io.ktor.http.ContentType
 import io.ktor.http.Headers
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
+import io.ktor.http.content.TextContent
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.CancellationException
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 /** Ported from `EquilibriumAPI/EquilibriumAPIHandler.swift`. */
@@ -57,6 +59,16 @@ sealed class EquilibriumApiException(message: String?, cause: Throwable? = null)
 internal val equilibriumJson: Json = Json {
     ignoreUnknownKeys = true
     explicitNulls = false
+}
+
+/**
+ * For PATCH bodies. The hub treats a missing field as "leave unchanged" and an explicit null as "clear it", and
+ * the apps send the whole edited object, so a field the user emptied has to be written out as null.
+ */
+@PublishedApi
+internal val equilibriumPatchJson: Json = Json(equilibriumJson) {
+    explicitNulls = true
+    encodeDefaults = true
 }
 
 private val equilibriumClientConfig: HttpClientConfig<*>.() -> Unit = {
@@ -103,8 +115,7 @@ class EquilibriumApiHandler(
     // --- Swift: patch<T: Codable>(endpoint:, object:) async throws -> T ---
     suspend inline fun <reified T> patch(endpoint: ApiEndpoint, body: T): T =
         executeRequest(endpoint, HttpMethod.Patch) {
-            contentType(ContentType.Application.Json)
-            setBody(body)
+            setBody(TextContent(equilibriumPatchJson.encodeToString(body), ContentType.Application.Json))
         }.body()
 
     suspend inline fun <reified B, reified R> put(endpoint: ApiEndpoint, body: B): R =

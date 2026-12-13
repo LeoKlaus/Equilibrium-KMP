@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -57,6 +58,7 @@ fun <T> ManagedListScreen(
     itemSubtitle: (T) -> String? = { null },
     executeLabel: String = "",
     onExecute: (suspend (Int) -> Unit)? = null,
+    onEdit: ((T) -> Unit)? = null,
     reloadKey: Int = 0,
     leading: @Composable (T) -> Unit = {},
     topBarActions: @Composable RowScope.() -> Unit = {},
@@ -139,6 +141,7 @@ fun <T> ManagedListScreen(
                         onExecute = onExecute?.let { execute ->
                             { withId(item, "Couldn't ${executeLabel.lowercase()} $noun", execute) }
                         },
+                        onEdit = onEdit?.let { edit -> { edit(item) } },
                         onDelete = { pendingDelete = item },
                         leading = { leading(item) },
                     )
@@ -169,6 +172,7 @@ private fun ManagedRow(
     subtitle: String?,
     executeLabel: String,
     onExecute: (() -> Unit)?,
+    onEdit: (() -> Unit)?,
     onDelete: () -> Unit,
     leading: @Composable () -> Unit,
 ) {
@@ -199,6 +203,13 @@ private fun ManagedRow(
                     text = { Text("$executeLabel $name") },
                     leadingIcon = { Icon(Icons.Filled.Send, contentDescription = null) },
                     onClick = { menuOpen = false; onExecute() },
+                )
+            }
+            if (onEdit != null) {
+                DropdownMenuItem(
+                    text = { Text("Edit $name") },
+                    leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
+                    onClick = { menuOpen = false; onEdit() },
                 )
             }
             DropdownMenuItem(

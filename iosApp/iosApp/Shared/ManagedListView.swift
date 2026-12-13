@@ -15,6 +15,7 @@ struct ManagedListView<Item: Hashable>: View {
     var itemSubtitle: ((Item) -> String)?
     var executeLabel = ""
     var execute: ((Int32) async throws -> Void)?
+    var edit: ((Item) -> Void)?
     var reloadToken = 0
     var leading: (Item) -> AnyView = { _ in AnyView(EmptyView()) }
 
@@ -66,6 +67,11 @@ struct ManagedListView<Item: Hashable>: View {
                             Label("\(executeLabel) \(itemName(item))", systemImage: "paperplane")
                         }
                         Divider()
+                    }
+                    if let edit {
+                        Button { edit(item) } label: {
+                            Label("Edit \(itemName(item))", systemImage: "pencil")
+                        }
                     }
                     Button(role: .destructive) {
                         itemToDelete = item

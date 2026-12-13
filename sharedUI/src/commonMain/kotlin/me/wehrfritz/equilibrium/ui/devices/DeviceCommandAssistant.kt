@@ -53,6 +53,7 @@ import me.wehrfritz.equilibrium.api.previous
 import me.wehrfritz.equilibrium.api.progress
 import me.wehrfritz.equilibrium.api.skipped
 import me.wehrfritz.equilibrium.ui.LocalEquilibriumSession
+import me.wehrfritz.equilibrium.ui.components.DeleteConfirmDialog
 import me.wehrfritz.equilibrium.ui.components.SectionLabel
 import me.wehrfritz.equilibrium.ui.components.ValueRow
 
@@ -68,6 +69,7 @@ fun DeviceCommandAssistant(initial: Device, onDone: () -> Unit, onError: (String
     var device by remember { mutableStateOf(initial) }
     var step by remember { mutableStateOf<AssistantStep>(AssistantStep.first) }
     var creating by remember { mutableStateOf<RemoteButton?>(null) }
+    var editing by remember { mutableStateOf<Command?>(null) }
     var reloads by remember { mutableStateOf(0) }
 
     LaunchedEffect(step, reloads) {
@@ -80,6 +82,20 @@ fun DeviceCommandAssistant(initial: Device, onDone: () -> Unit, onError: (String
         } catch (e: Exception) {
             onError("Couldn't refresh device: ${e.message ?: e::class.simpleName}")
         }
+    }
+
+    val toEdit = editing
+    if (toEdit != null) {
+        CreateCommandScreen(
+            device = device,
+            group = toEdit.commandGroup,
+            button = toEdit.button,
+            existing = toEdit,
+            onBack = { editing = null },
+            onSaved = { editing = null; reloads++ },
+            onError = onError,
+        )
+        return
     }
 
     val button = creating
@@ -123,7 +139,7 @@ fun DeviceCommandAssistant(initial: Device, onDone: () -> Unit, onError: (String
             ) {
                 when (val current = step) {
                     is AssistantStep.Intro -> IntroStep(device, current.group, onAdd = { step = current.next }, onSkip = { step = current.skipped })
-                    is AssistantStep.Commands -> CommandsStep(device, current.group, onCreate = { creating = it }, onNext = { step = current.next }, onError = onError)
+                    is AssistantStep.Commands -> CommandsStep(device, current.group, onCreate = { creating = it }, onEdit = { editing = it }, onDeleted = { reloads++ }, onNext = { step = current.next }, onError = onError)
                     AssistantStep.Done -> DoneStep(device, onDone)
                 }
             }
@@ -159,11 +175,14 @@ private fun CommandsStep(
     device: Device,
     group: CommandGroupType,
     onCreate: (RemoteButton) -> Unit,
+    onEdit: (Command) -> Unit,
+    onDeleted: () -> Unit,
     onNext: () -> Unit,
     onError: (String) -> Unit,
 ) {
     val session = LocalEquilibriumSession.current
     val scope = rememberCoroutineScope()
+    var pendingDelete by remember { mutableStateOf<Command?>(null) }
     val recorded = device.commandsIn(group)
     val available = device.availableButtons(group)
 
@@ -180,6 +199,27 @@ private fun CommandsStep(
         }
     }
 
+    pendingDelete?.let { command ->
+        DeleteConfirmDialog(
+            name = command.name,
+            onConfirm = {
+                pendingDelete = null
+                val id = command.id ?: return@DeleteConfirmDialog onError("${command.name} has no id")
+                scope.launch {
+                    try {
+                        session.deleteCommand(id)
+                        onDeleted()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        onError("Couldn't delete command: ${e.message ?: e::class.simpleName}")
+                    }
+                }
+            },
+            onDismiss = { pendingDelete = null },
+        )
+    }
+
     Text("${group.displayName} commands", style = MaterialTheme.typography.titleLarge)
 
     if (recorded.isNotEmpty()) {
@@ -190,6 +230,11 @@ private fun CommandsStep(
                 ValueRow(command.name, "") { menuOpen = true }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     DropdownMenuItem(text = { Text("Test ${command.name}") }, onClick = { menuOpen = false; test(command) })
+                    DropdownMenuItem(text = { Text("Edit ${command.name}") }, onClick = { menuOpen = false; onEdit(command) })
+                    DropdownMenuItem(
+                        text = { Text("Delete ${command.name}", color = MaterialTheme.colorScheme.error) },
+                        onClick = { menuOpen = false; pendingDelete = command },
+                    )
                 }
             }
             HorizontalDivider()

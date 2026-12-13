@@ -14,6 +14,8 @@ struct DeviceCommandAssistant: View {
     @State private var device: Device
     @State private var step: AssistantStep = AssistantStepCompanion.shared.first
     @State private var creating: RemoteButton?
+    @State private var editing: Command?
+    @State private var commandToDelete: Command?
     @State private var reloads = 0
 
     init(device: Device, onClose: @escaping () -> Void) {
@@ -72,6 +74,13 @@ struct DeviceCommandAssistant: View {
             }
         }
         .task(id: "\(String(describing: step))-\(reloads)", refreshDevice)
+        .navigationDestination(item: $editing) { command in
+            CreateCommandView(device: device, group: command.commandGroup, button: command.button, existing: command) {
+                editing = nil
+                reloads += 1
+            }
+        }
+        .deleteAlert($commandToDelete, name: { $0.name }, onDelete: deleteCommand)
         .navigationDestination(item: $creating) { button in
             if let group = commandGroup {
                 CreateCommandView(device: device, group: group, button: button) {
@@ -112,6 +121,8 @@ struct DeviceCommandAssistant: View {
                 ForEach(recorded, id: \.self) { command in
                     Menu {
                         Button("Test \(command.name)") { test(command) }
+                        Button("Edit \(command.name)") { editing = command }
+                        Button("Delete \(command.name)", role: .destructive) { commandToDelete = command }
                     } label: {
                         Text(command.name)
                     }
@@ -143,6 +154,18 @@ struct DeviceCommandAssistant: View {
         Section {
             Text("\(device.name) is now ready to use!")
             Button("Done") { onClose() }
+        }
+    }
+
+    private func deleteCommand(_ command: Command) {
+        guard let id = command.id else { return }
+        Task {
+            do {
+                try await session.deleteCommand(id.int32Value)
+                reloads += 1
+            } catch {
+                ErrorHandler.shared.handle(error, while: "deleting command")
+            }
         }
     }
 

@@ -189,6 +189,12 @@ class HubConnectionHandler internal constructor(
     suspend fun createCommand(command: Command): Command = requireApi().post(ApiEndpoint.Commands, command)
 
     @Throws(CancellationException::class, Exception::class)
+    suspend fun updateCommand(command: Command): Command {
+        val id = command.id ?: throw HubConnectionException.InvalidInput()
+        return requireApi().put<Command, Command>(ApiEndpoint.Command(id), command)
+    }
+
+    @Throws(CancellationException::class, Exception::class)
     suspend fun deleteCommand(id: Int) = requireApi().delete(ApiEndpoint.Command(id))
 
     @Throws(CancellationException::class, Exception::class)

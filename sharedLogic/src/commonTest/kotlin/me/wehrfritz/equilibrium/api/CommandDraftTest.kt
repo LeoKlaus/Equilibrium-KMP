@@ -114,4 +114,64 @@ class CommandDraftTest {
         assertFalse(d.isValid)
         assertFailsWith<IllegalArgumentException> { d.toCommand() }
     }
+
+    @Test
+    fun editingABluetoothCommandRestoresItsKey() {
+        val command = Command(
+            id = 3, name = "Vol+", button = RemoteButton.VOLUME_UP, type = CommandType.BLUETOOTH,
+            commandGroup = CommandGroupType.VOLUME, deviceId = 7, btAction = "KEY_DOWN",
+        )
+
+        val d = CommandDraft.from(command)
+
+        assertEquals(CommonBluetoothKey.DOWN, d.btKey)
+        assertFalse(d.btKeyIsMedia)
+        assertEquals(command, d.toCommand())
+    }
+
+    @Test
+    fun editingAnUnknownKeyCodeKeepsItAsACustomKey() {
+        val command = Command(
+            id = 3, name = "F1", button = RemoteButton.OTHER, type = CommandType.BLUETOOTH,
+            commandGroup = CommandGroupType.OTHER, deviceId = 7, btAction = "KEY_F1",
+        )
+
+        val d = CommandDraft.from(command)
+
+        assertEquals(CommonBluetoothKey.OTHER, d.btKey)
+        assertEquals("KEY_F1", d.btCustomKey)
+        assertEquals("KEY_F1", d.toCommand().btAction)
+    }
+
+    @Test
+    fun editingAMediaKeyOrNetworkCommandRoundTrips() {
+        val media = Command(
+            id = 1, name = "Mute", button = RemoteButton.MUTE, type = CommandType.BLUETOOTH,
+            commandGroup = CommandGroupType.VOLUME, deviceId = 7, btMediaAction = "KEY_MUTE",
+        )
+        val network = Command(
+            id = 2, name = "Req", button = RemoteButton.OTHER, type = CommandType.NETWORK,
+            commandGroup = CommandGroupType.OTHER, deviceId = 7, host = "http://h", method = HttpMethod.POST,
+            body = "{}", headers = mapOf("X" to "1"),
+        )
+        val integration = Command(
+            id = 4, name = "Lamp", button = RemoteButton.OTHER, type = CommandType.INTEGRATION,
+            commandGroup = CommandGroupType.OTHER, deviceId = 7, integrationAction = IntegrationAction.TOGGLE_LIGHT,
+            integrationEntity = "light.lamp",
+        )
+
+        assertEquals(media, CommandDraft.from(media).toCommand())
+        assertEquals(network, CommandDraft.from(network).toCommand())
+        assertEquals(integration, CommandDraft.from(integration).toCommand())
+    }
+
+    @Test
+    fun editingKeepsTheDeviceFromTheEmbeddedObjectWhenThereIsNoDeviceId() {
+        val command = Command(
+            id = 1, name = "x", button = RemoteButton.OTHER, type = CommandType.IR, commandGroup = CommandGroupType.OTHER,
+            device = Device(id = 9, name = "TV", type = DeviceType.DISPLAY),
+        )
+
+        assertEquals(9, CommandDraft.from(command).deviceId)
+    }
 }

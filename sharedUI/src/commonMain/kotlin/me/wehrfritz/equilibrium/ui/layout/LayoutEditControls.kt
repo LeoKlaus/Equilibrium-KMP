@@ -40,9 +40,14 @@ import me.wehrfritz.equilibrium.api.minColumns
 import me.wehrfritz.equilibrium.api.minRows
 import me.wehrfritz.equilibrium.hub.LayoutEditor
 
-/** The pencil in a detail screen's toolbar: edit the layout, or the device's or scene's own details. */
+/** The pencil in a detail screen's toolbar: edit the layout, the device's or scene's own details, or (for a device) its commands. */
 @Composable
-fun LayoutEditMenu(detailsLabel: String, onEditLayout: () -> Unit, onEditDetails: (() -> Unit)?) {
+fun LayoutEditMenu(
+    detailsLabel: String,
+    onEditLayout: () -> Unit,
+    onEditDetails: (() -> Unit)?,
+    onShowCommands: (() -> Unit)? = null,
+) {
     var open by remember { mutableStateOf(false) }
 
     IconButton(onClick = { open = true }) { Icon(Icons.Filled.Edit, contentDescription = "Edit") }
@@ -50,6 +55,9 @@ fun LayoutEditMenu(detailsLabel: String, onEditLayout: () -> Unit, onEditDetails
         DropdownMenuItem(text = { Text("Edit layout") }, onClick = { open = false; onEditLayout() })
         if (onEditDetails != null) {
             DropdownMenuItem(text = { Text(detailsLabel) }, onClick = { open = false; onEditDetails() })
+        }
+        if (onShowCommands != null) {
+            DropdownMenuItem(text = { Text("Commands") }, onClick = { open = false; onShowCommands() })
         }
     }
 }
