@@ -20,6 +20,7 @@ struct CreateCommandView: View {
 
     let device: Device?
     let existing: Command?
+    let chooseTarget: Bool
     let onSaved: () -> Void
 
     @State private var devices: [Device] = []
@@ -42,9 +43,10 @@ struct CreateCommandView: View {
     @State private var irResponse: IrResponse?
     @State private var recording: Task<Void, Never>?
 
-    init(device: Device?, group: CommandGroupType, button: RemoteButton, existing: Command? = nil, onSaved: @escaping () -> Void) {
+    init(device: Device?, group: CommandGroupType, button: RemoteButton, existing: Command? = nil, chooseTarget: Bool = false, onSaved: @escaping () -> Void) {
         self.device = device
         self.existing = existing
+        self.chooseTarget = chooseTarget
         self.onSaved = onSaved
 
         let initial = existing.map { CommandDraft.companion.from(command: $0) }
@@ -67,6 +69,8 @@ struct CreateCommandView: View {
     }
 
     private var isEdit: Bool { existing != nil }
+
+    private var targetEditable: Bool { isEdit || chooseTarget }
 
     private var selectedDevice: Device? { devices.first { $0.id == deviceId } ?? device }
 
@@ -155,7 +159,7 @@ struct CreateCommandView: View {
         List {
             Section {
                 TextField(button.displayName, text: $name)
-                if isEdit {
+                if targetEditable {
                     Picker("Device", selection: $deviceId) {
                         Text("None").tag(KotlinInt?.none)
                         ForEach(devices, id: \.self) { Text($0.name).tag($0.id) }
@@ -213,7 +217,7 @@ struct CreateCommandView: View {
             if !group.buttons.contains(button), let first = group.buttons.first { button = first }
         }
         .task {
-            guard isEdit else { return }
+            guard targetEditable else { return }
             devices = (try? await session.loadDevices()) ?? []
         }
         .navigationBarTitleDisplayMode(.inline)

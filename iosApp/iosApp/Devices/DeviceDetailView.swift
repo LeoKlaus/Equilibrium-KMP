@@ -67,7 +67,8 @@ struct DeviceDetailView: View {
                 guard let id = device.id else { return [] }
                 return try await session.device(id.int32Value).commands ?? []
             },
-            subtitle: { $0.commandGroup.displayName }
+            subtitle: { $0.commandGroup.displayName },
+            addFor: device
         )
     }
 

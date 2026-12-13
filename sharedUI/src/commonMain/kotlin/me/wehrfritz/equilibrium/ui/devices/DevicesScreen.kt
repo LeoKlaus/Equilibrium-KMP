@@ -101,6 +101,7 @@ fun DevicesScreen(onError: (String) -> Unit) {
                 title = "${route.device.name} Commands",
                 load = { route.device.id?.let { session.loadDevice(it).commands } ?: emptyList() },
                 subtitle = { it.commandGroup.displayName },
+                addFor = route.device,
                 onBack = ::pop,
                 onError = onError,
             )

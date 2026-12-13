@@ -104,15 +104,17 @@ fun CreateCommandScreen(
     onSaved: () -> Unit,
     onError: (String) -> Unit,
     existing: Command? = null,
+    chooseTarget: Boolean = false,
 ) {
     val session = LocalEquilibriumSession.current
     val scope = rememberCoroutineScope()
     val isEdit = existing != null
+    val targetEditable = isEdit || chooseTarget
     val initial = remember { existing?.let(CommandDraft::from) ?: CommandDraft(device?.id, group, button) }
     var devices by remember { mutableStateOf(listOfNotNull(device)) }
 
-    LaunchedEffect(isEdit) {
-        if (!isEdit) return@LaunchedEffect
+    LaunchedEffect(targetEditable) {
+        if (!targetEditable) return@LaunchedEffect
         try {
             devices = session.loadDevices()
         } catch (e: CancellationException) {
@@ -217,7 +219,7 @@ fun CreateCommandScreen(
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
-            if (isEdit) {
+            if (targetEditable) {
                 ChoiceRow("Device", deviceId, listOf<Int?>(null) + devices.map { it.id }, { id -> devices.firstOrNull { it.id == id }?.name ?: "None" }) { deviceId = it }
                 ChoiceRow("Command group", group, commandGroupDisplayOrder, { it.displayName }) {
                     group = it
