@@ -4,6 +4,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import me.wehrfritz.equilibrium.api.BleDevice
 import me.wehrfritz.equilibrium.api.Command
 import me.wehrfritz.equilibrium.api.Device
+import me.wehrfritz.equilibrium.api.IrResponse
 import me.wehrfritz.equilibrium.api.Macro
 import me.wehrfritz.equilibrium.api.Scene
 import me.wehrfritz.equilibrium.api.ServerInfo
@@ -109,7 +110,8 @@ class EquilibriumSession(
 
     suspend fun createCommand(command: Command): Command = handler.createCommand(command)
 
-    /** Whether the hub's status report currently lists [device] as powered on. */
+    suspend fun recordIrCommand(command: Command, onResponse: (IrResponse) -> Unit) = handler.createIrCommand(command, onResponse)
+
     fun isPowered(device: Device, status: StatusReport?): Boolean {
         val id = device.id ?: return false
         return status?.devices?.states?.get(id)?.powered ?: false

@@ -4,7 +4,8 @@ import EasyErrorHandling
 
 /// Ported from `Commands/CreateCommandView.swift`. Creates a command for one button of a device; the device,
 /// group and button are fixed by where the form is opened from, so only the name and the type-specific
-/// settings are asked for. Infrared recording is not part of this form yet.
+/// settings are asked for. Infrared commands are recorded from the
+/// original remote instead of saved.
 struct CreateCommandView: View {
 
     private struct HeaderRow: Identifiable {
@@ -22,7 +23,7 @@ struct CreateCommandView: View {
     let onSaved: () -> Void
 
     @State private var name = ""
-    @State private var type: CommandType = .bluetooth
+    @State private var type: CommandType = .ir
     @State private var btKeyIsMedia = false
     @State private var btKey: CommonBluetoothKey = .up
     @State private var btMediaKey: BluetoothMediaKey = .play
@@ -34,8 +35,10 @@ struct CreateCommandView: View {
     @State private var integrationAction: IntegrationAction = .toggleLight
     @State private var integrationEntity = ""
     @State private var isSaving = false
+    @State private var irResponse: IrResponse?
+    @State private var recording: Task<Void, Never>?
 
-    private static let types: [CommandType] = [.bluetooth, .network, .integration]
+    private static let types: [CommandType] = [.ir, .bluetooth, .network, .integration]
 
     private var draft: CommandDraft? {
         guard let id = device.id else { return nil }
@@ -66,6 +69,31 @@ struct CreateCommandView: View {
                 errorHandler.handle(error, while: "creating command")
             }
             isSaving = false
+        }
+    }
+
+    private func record() {
+        guard let draft else { return }
+        let command = draft.toCommand()
+        irResponse = nil
+        recording = Task {
+            do {
+                try await session.recordIrCommand(command) { response in
+                    irResponse = response
+                    if response == .done {
+                        UINotificationFeedbackGenerator().notificationOccurred(.success)
+                        Task {
+                            try? await Task.sleep(for: .seconds(1))
+                            onSaved()
+                        }
+                    }
+                }
+            } catch {
+                if !Task.isCancelled {
+                    errorHandler.handle(error, while: "recording command")
+                }
+            }
+            recording = nil
         }
     }
 
@@ -105,6 +133,7 @@ struct CreateCommandView: View {
             }
 
             switch type {
+            case .ir: infraredSection
             case .bluetooth: bluetoothSection
             case .network: networkSection
             case .integration: integrationSection
@@ -112,14 +141,46 @@ struct CreateCommandView: View {
             }
 
             Section {
-                Button(action: save) {
-                    Label(isSaving ? "Saving command…" : "Save", systemImage: "square.and.arrow.down")
+                if type == .ir {
+                    Button(irResponse?.isFailure == true ? "Try Again" : "Start Recording \(draft?.resolvedName ?? button.displayName)", action: record)
+                        .disabled(recording != nil || irResponse == .done)
+                } else {
+                    Button(action: save) {
+                        Label(isSaving ? "Saving command…" : "Save", systemImage: "square.and.arrow.down")
+                    }
+                    .disabled(isSaving || draft?.isValid != true)
                 }
-                .disabled(isSaving || draft?.isValid != true)
             }
         }
+        .onDisappear { recording?.cancel() }
         .navigationTitle("New Command")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var infraredSection: some View {
+        Section {
+            if let irResponse {
+                Label {
+                    Text(irResponse.message(name: draft?.resolvedName ?? button.displayName))
+                } icon: {
+                    if irResponse.isRecording {
+                        ProgressView()
+                    } else if irResponse.isFailure {
+                        Image(systemName: "xmark.circle.fill").foregroundStyle(.red)
+                    } else {
+                        Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                    }
+                }
+            } else if recording != nil {
+                Label { Text("Connecting to the hub…") } icon: { ProgressView() }
+            }
+        } header: {
+            Text("Infrared Command")
+        } footer: {
+            if irResponse == nil {
+                Text("Point the original remote at the hub's infrared receiver and press the key when asked.")
+            }
+        }
     }
 
     private var bluetoothSection: some View {

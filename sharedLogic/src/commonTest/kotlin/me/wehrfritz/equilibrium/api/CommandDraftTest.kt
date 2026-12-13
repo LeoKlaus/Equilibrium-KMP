@@ -10,6 +10,7 @@ import kotlin.test.assertTrue
 class CommandDraftTest {
 
     private fun draft() = CommandDraft(deviceId = 7, group = CommandGroupType.VOLUME, button = RemoteButton.VOLUME_UP)
+        .apply { type = CommandType.BLUETOOTH }
 
     @Test
     fun nameFallsBackToTheButton() {
@@ -96,8 +97,19 @@ class CommandDraftTest {
     }
 
     @Test
-    fun infraredCannotBeBuiltFromTheForm() {
+    fun infraredCommandNeedsNoExtraFields() {
         val d = draft().apply { type = CommandType.IR }
+        val command = d.toCommand()
+
+        assertTrue(d.isValid)
+        assertEquals(CommandType.IR, command.type)
+        assertNull(command.btAction)
+        assertNull(command.host)
+    }
+
+    @Test
+    fun scriptCommandsCannotBeBuilt() {
+        val d = draft().apply { type = CommandType.SCRIPT }
 
         assertFalse(d.isValid)
         assertFailsWith<IllegalArgumentException> { d.toCommand() }

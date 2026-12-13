@@ -4,11 +4,12 @@ package me.wehrfritz.equilibrium.api
  * The state of the "new command" form for one button of a device. Both apps fill in the fields that match
  * [type] and call [toCommand]; [isValid] says whether the form can be saved yet.
  *
- * Infrared commands are recorded through the hub rather than built from a form, so [type] doesn't cover them here.
+ * An infrared command has no extra fields: the hub records its signal from the original remote after the
+ * command is sent to it (see [IrResponse]).
  */
 class CommandDraft(val deviceId: Int, val group: CommandGroupType, val button: RemoteButton) {
     var name: String = ""
-    var type: CommandType = CommandType.BLUETOOTH
+    var type: CommandType = CommandType.IR
 
     var btKeyIsMedia: Boolean = false
     var btKey: CommonBluetoothKey = CommonBluetoothKey.UP
@@ -38,7 +39,8 @@ class CommandDraft(val deviceId: Int, val group: CommandGroupType, val button: R
             CommandType.BLUETOOTH -> !usesCustomKey || btCustomKey.isNotBlank()
             CommandType.NETWORK -> host.isNotBlank()
             CommandType.INTEGRATION -> !needsEntity || integrationEntity.isNotBlank()
-            CommandType.IR, CommandType.SCRIPT -> false
+            CommandType.IR -> true
+            CommandType.SCRIPT -> false
         }
 
     fun toCommand(): Command {
@@ -58,7 +60,8 @@ class CommandDraft(val deviceId: Int, val group: CommandGroupType, val button: R
                 integrationAction = integrationAction,
                 integrationEntity = if (needsEntity) integrationEntity.trim() else null,
             )
-            CommandType.IR, CommandType.SCRIPT -> error("unreachable")
+            CommandType.IR -> base
+            CommandType.SCRIPT -> error("unreachable")
         }
     }
 

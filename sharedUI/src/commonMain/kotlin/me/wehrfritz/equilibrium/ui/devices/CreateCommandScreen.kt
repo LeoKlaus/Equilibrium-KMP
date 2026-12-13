@@ -38,8 +38,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import me.wehrfritz.equilibrium.api.BluetoothMediaKey
 import me.wehrfritz.equilibrium.api.CommandDraft
@@ -49,6 +52,10 @@ import me.wehrfritz.equilibrium.api.CustomHeader
 import me.wehrfritz.equilibrium.api.Device
 import me.wehrfritz.equilibrium.api.HttpMethod
 import me.wehrfritz.equilibrium.api.IntegrationAction
+import me.wehrfritz.equilibrium.api.IrResponse
+import me.wehrfritz.equilibrium.api.isFailure
+import me.wehrfritz.equilibrium.api.isRecording
+import me.wehrfritz.equilibrium.api.message
 import me.wehrfritz.equilibrium.api.CommandGroupType
 import me.wehrfritz.equilibrium.api.RemoteButton
 import me.wehrfritz.equilibrium.api.displayName
@@ -58,7 +65,7 @@ import me.wehrfritz.equilibrium.ui.components.OptionRow
 import me.wehrfritz.equilibrium.ui.components.SectionLabel
 import me.wehrfritz.equilibrium.ui.components.ValueRow
 
-private val creatableTypes = listOf(CommandType.BLUETOOTH, CommandType.NETWORK, CommandType.INTEGRATION)
+private val creatableTypes = listOf(CommandType.IR, CommandType.BLUETOOTH, CommandType.NETWORK, CommandType.INTEGRATION)
 
 private val CommandType.label: String
     get() = when (this) {
@@ -79,7 +86,7 @@ private val IntegrationAction.label: String
 /**
  * Ported from `Commands/CreateCommandView.swift`. Creates a command for one [button] of [device]; the device,
  * group and button are fixed by where the form is opened from, so only the name and the type-specific settings
- * are asked for. Infrared recording is not part of this form yet.
+ * are asked for. Infrared commands are recorded from the original remote instead of saved.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -96,7 +103,7 @@ fun CreateCommandScreen(
     val deviceId = device.id ?: return
 
     var name by remember { mutableStateOf("") }
-    var type by remember { mutableStateOf(CommandType.BLUETOOTH) }
+    var type by remember { mutableStateOf(CommandType.IR) }
     var btKeyIsMedia by remember { mutableStateOf(false) }
     var btKey by remember { mutableStateOf(CommonBluetoothKey.UP) }
     var btMediaKey by remember { mutableStateOf(BluetoothMediaKey.PLAY) }
@@ -108,6 +115,8 @@ fun CreateCommandScreen(
     var integrationAction by remember { mutableStateOf(IntegrationAction.TOGGLE_LIGHT) }
     var integrationEntity by remember { mutableStateOf("") }
     var saving by remember { mutableStateOf(false) }
+    var irResponse by remember { mutableStateOf<IrResponse?>(null) }
+    var recording by remember { mutableStateOf<Job?>(null) }
 
     val draft = CommandDraft(deviceId, group, button).also {
         it.name = name
@@ -140,12 +149,35 @@ fun CreateCommandScreen(
         }
     }
 
+    fun record() {
+        irResponse = null
+        recording = scope.launch {
+            try {
+                session.recordIrCommand(draft.toCommand()) { response ->
+                    irResponse = response
+                    if (response == IrResponse.DONE) {
+                        scope.launch {
+                            delay(1000)
+                            onSaved()
+                        }
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                onError("Couldn't record command: ${e.message ?: e::class.simpleName}")
+            } finally {
+                recording = null
+            }
+        }
+    }
+
     Scaffold(
         contentWindowInsets = WindowInsets(0),
         topBar = {
             TopAppBar(
                 title = { Text("New Command") },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Filled.Close, "Cancel") } },
+                navigationIcon = { IconButton(onClick = { recording?.cancel(); onBack() }) { Icon(Icons.Filled.Close, "Cancel") } },
             )
         },
     ) { insets ->
@@ -255,12 +287,35 @@ fun CreateCommandScreen(
                     }
                 }
 
-                CommandType.IR, CommandType.SCRIPT -> Unit
+                CommandType.IR -> {
+                    SectionLabel("Infrared Command")
+                    val response = irResponse
+                    if (response != null) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            if (response.isRecording) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                            Text(
+                                response.message(draft.resolvedName),
+                                color = if (response.isFailure) MaterialTheme.colorScheme.error else Color.Unspecified,
+                            )
+                        }
+                    } else if (recording != null) {
+                        Text("Connecting to the hub…")
+                    } else {
+                        Caption("Point the original remote at the hub's infrared receiver and press the key when asked.")
+                    }
+                }
+
+                CommandType.SCRIPT -> Unit
             }
 
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
 
-            Button(onClick = ::save, enabled = !saving && draft.isValid, modifier = Modifier.fillMaxWidth()) {
+            if (type == CommandType.IR) {
+                val busy = recording != null
+                Button(onClick = ::record, enabled = !busy && irResponse != IrResponse.DONE, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (irResponse?.isFailure == true) "Try Again" else "Start Recording ${draft.resolvedName}")
+                }
+            } else Button(onClick = ::save, enabled = !saving && draft.isValid, modifier = Modifier.fillMaxWidth()) {
                 if (saving) {
                     CircularProgressIndicator(Modifier.padding(end = 8.dp).size(18.dp), strokeWidth = 2.dp)
                     Text("Saving command…")
