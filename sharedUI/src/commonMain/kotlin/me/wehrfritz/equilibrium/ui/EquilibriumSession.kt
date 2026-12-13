@@ -82,6 +82,8 @@ class EquilibriumSession(
     // region macros / devices / images
     suspend fun loadMacros(): List<Macro> = handler.getMacros()
 
+    suspend fun createMacro(macro: Macro): Macro = handler.createMacro(macro)
+
     suspend fun sendMacro(id: Int) = handler.sendMacro(id)
 
     suspend fun deleteMacro(id: Int) = handler.deleteMacro(id)

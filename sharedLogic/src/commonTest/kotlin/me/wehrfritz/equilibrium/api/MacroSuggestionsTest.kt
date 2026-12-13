@@ -3,6 +3,7 @@ package me.wehrfritz.equilibrium.api
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class MacroSuggestionsTest {
@@ -52,5 +53,41 @@ class MacroSuggestionsTest {
     fun devicesWithoutCommandsAreLeftOut() {
         assertTrue(suggestStartMacro(listOf(device("Empty"), Device(name = "None", type = DeviceType.DISPLAY))).isEmpty())
         assertFalse(suggestStartMacro(listOf(device("TV", power(RemoteButton.POWER_ON)))).single().isToggle)
+    }
+
+    @Test
+    fun macroKeepsAllCommandsAndOneDelayLess() {
+        val tv = device("TV", power(RemoteButton.POWER_ON), input("HDMI 1"))
+        val steps = suggestStartMacro(listOf(tv))
+
+        val macro = steps.toMacro("Start")!!
+
+        assertEquals("Start", macro.name)
+        assertEquals<List<Int?>?>(steps.map { it.command.id }, macro.commandIds)
+        assertEquals(listOf(POWER_DELAY_MS), macro.delays)
+    }
+
+    @Test
+    fun noStepsMakeNoMacro() {
+        assertNull(emptyList<MacroStepSuggestion>().toMacro("Start"))
+    }
+
+    @Test
+    fun sceneUpdateCarriesOverEverythingTheHubWouldClear() {
+        val tv = device("TV")
+        val scene = Scene(
+            id = 3, name = "Movie", image = UserImage(id = 7, filename = "x.png", path = "/x.png"), symbol = "tv", bluetoothAddress = "AA",
+            keymap = "km", devices = listOf(tv), stopMacroId = 9,
+        )
+
+        val update = scene.forUpdate(startMacroId = 5)
+
+        assertEquals(
+            Scene(
+                id = 3, name = "Movie", imageId = 7, symbol = "tv", bluetoothAddress = "AA", keymap = "km",
+                deviceIds = listOf(tv.id!!), startMacroId = 5, stopMacroId = 9,
+            ),
+            update,
+        )
     }
 }

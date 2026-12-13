@@ -115,6 +115,8 @@ final class HubSession {
     @discardableResult
     func loadMacros() async throws -> [Macro] { try await handler.getMacros() }
 
+    func createMacro(_ macro: Macro) async throws -> Macro { try await handler.createMacro(macro: macro) }
+
     func sendMacro(_ id: Int32) async throws { try await handler.sendMacro(id: id) }
 
     func deleteMacro(_ id: Int32) async throws { try await handler.deleteMacro(id: id) }

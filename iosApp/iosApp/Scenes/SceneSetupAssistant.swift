@@ -8,22 +8,54 @@ struct SceneSetupAssistant: View {
 
     @Environment(HubSession.self) private var session
 
-    let scene: SharedLogic.Scene
     let onClose: () -> Void
 
+    @State private var scene: SharedLogic.Scene
     @State private var step = SceneSetupStep.companion.first
-    @State private var devices: [Device]?
+    @State private var startSteps: [MacroStep] = []
+    @State private var loaded = false
+    @State private var saving = false
+    @FocusState private var focusedStep: UUID?
+
+    init(scene: SharedLogic.Scene, onClose: @escaping () -> Void) {
+        _scene = State(initialValue: scene)
+        self.onClose = onClose
+    }
 
     @Sendable
     private func loadDevices() async {
+        guard !loaded else { return }
         let ids = Set((scene.deviceIds ?? []).map(\.int32Value) + (scene.devices ?? []).compactMap { $0.id?.int32Value })
         do {
-            devices = try await session.loadDevices().filter { device in device.id.map { ids.contains($0.int32Value) } ?? false }
+            let devices = try await session.loadDevices().filter { device in device.id.map { ids.contains($0.int32Value) } ?? false }
+            startSteps = MacroSuggestionsKt.suggestStartMacro(devices: devices).map(MacroStep.init)
         } catch {
             if !Task.isCancelled {
                 ErrorHandler.shared.handle(error, while: "getting devices from hub")
             }
-            devices = []
+        }
+        loaded = true
+    }
+
+    /// Saves the steps as the scene's start macro, then moves on; nothing is saved if there are no steps.
+    private func saveStartMacro() {
+        let name = "Start \(scene.name ?? "")".trimmingCharacters(in: .whitespaces)
+        guard let macro = MacroSuggestionsKt.toMacro(startSteps.map(\.suggestion), name: name) else {
+            step = step.next
+            return
+        }
+        saving = true
+        Task {
+            do {
+                let saved = try await session.createMacro(macro)
+                scene = try await session.updateScene(
+                    scene.forUpdate(startMacroId: saved.id, stopMacroId: scene.stopMacroId ?? scene.stopMacro?.id)
+                )
+                step = step.next
+            } catch {
+                ErrorHandler.shared.handle(error, while: "saving macro")
+            }
+            saving = false
         }
     }
 
@@ -33,12 +65,16 @@ struct SceneSetupAssistant: View {
             case .startMacro:
                 macroSections(
                     "This macro runs every time the scene is started. It usually turns on the devices and switches their inputs.",
-                    suggestions: devices.map { MacroSuggestionsKt.suggestStartMacro(devices: $0) }
+                    steps: $startSteps,
+                    showsSteps: loaded,
+                    onNext: saveStartMacro
                 )
             case .stopMacro:
                 macroSections(
                     "This macro runs every time the scene is stopped. It usually turns the devices off again.",
-                    suggestions: nil
+                    steps: .constant([]),
+                    showsSteps: true,
+                    onNext: { step = step.next }
                 )
             case .done:
                 Section {
@@ -49,6 +85,7 @@ struct SceneSetupAssistant: View {
                 }
             }
         }
+        .environment(\.editMode, .constant(.active))
         .navigationTitle(scene.name ?? "Scene")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
@@ -63,6 +100,10 @@ struct SceneSetupAssistant: View {
             ToolbarItem(placement: .cancellationAction) {
                 Button("Close") { onClose() }
             }
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("Done") { focusedStep = nil }
+            }
         }
         .task(loadDevices)
         .safeAreaInset(edge: .top, spacing: 0) {
@@ -75,46 +116,86 @@ struct SceneSetupAssistant: View {
     }
 
     @ViewBuilder
-    private func macroSections(_ description: String, suggestions: [MacroStepSuggestion]?) -> some View {
+    private func macroSections(
+        _ description: String,
+        steps: Binding<[MacroStep]>,
+        showsSteps: Bool,
+        onNext: @escaping () -> Void
+    ) -> some View {
         Section {
             Text(description)
         }
         Section {
-            if let suggestions {
-                if suggestions.isEmpty {
-                    Text("Nothing to suggest yet. The scene's devices have no power or input commands.")
-                        .foregroundStyle(.secondary)
-                }
-                ForEach(Array(suggestions.enumerated()), id: \.offset) { index, suggestion in
+            if !showsSteps {
+                ProgressView()
+            } else if steps.wrappedValue.isEmpty {
+                Text("Nothing to suggest yet. The scene's devices have no power or input commands.")
+                    .foregroundStyle(.secondary)
+            }
+            ForEach(steps) { $row in
+                VStack(alignment: .leading) {
                     HStack {
-                        Label { Text(suggestion.command.name) } icon: { CommandButtonIcon(button: suggestion.command.button) }
+                        Label { Text(row.command.name) } icon: { CommandButtonIcon(button: row.command.button) }
                         Spacer()
-                        VStack(alignment: .trailing) {
-                            Text(suggestion.device.name)
-                            if index < suggestions.count - 1 {
-                                Text(String(format: "%.1f s", Double(suggestion.delayMs) / 1000))
-                            }
+                        Text(row.device.name)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    if row.id != steps.wrappedValue.last?.id {
+                        LabeledContent("Wait after (ms)") {
+                            TextField("ms", value: $row.delayMs, format: .number)
+                                .keyboardType(.numberPad)
+                                .multilineTextAlignment(.trailing)
+                                .focused($focusedStep, equals: row.id)
                         }
-                        .font(.caption)
+                        .font(.footnote)
                         .foregroundStyle(.secondary)
                     }
                 }
-            } else {
-                ProgressView()
             }
+            .onMove { steps.wrappedValue.move(fromOffsets: $0, toOffset: $1) }
+            .onDelete { steps.wrappedValue.remove(atOffsets: $0) }
         } header: {
-            Text("Suggested commands")
+            Text("Commands")
         } footer: {
-            VStack(alignment: .leading, spacing: 4) {
-                if suggestions?.contains(where: { $0.isToggle }) == true {
-                    Text("Some devices only have a power toggle, which switches them off if they are already on.")
-                }
-                Text("Saving the macro will be added in the next update.")
+            if steps.wrappedValue.contains(where: { $0.isToggle }) {
+                Text("Some devices only have a power toggle, which switches them off if they are already on.")
             }
         }
         Section {
-            Button("Next") { step = step.next }
+            Button(action: onNext) {
+                if saving {
+                    HStack {
+                        ProgressView()
+                        Text("Saving macro...")
+                    }
+                } else {
+                    Text(steps.wrappedValue.isEmpty ? "Next" : "Save and continue")
+                }
+            }
+            .disabled(saving)
             Button("Skip") { step = step.next }
+                .disabled(saving)
         }
+    }
+}
+
+/// A suggested macro step the user can reorder, remove and set the delay of.
+private struct MacroStep: Identifiable {
+    let id = UUID()
+    let device: Device
+    let command: Command
+    var delayMs: Int
+    let isToggle: Bool
+
+    init(_ suggestion: MacroStepSuggestion) {
+        device = suggestion.device
+        command = suggestion.command
+        delayMs = Int(suggestion.delayMs)
+        isToggle = suggestion.isToggle
+    }
+
+    var suggestion: MacroStepSuggestion {
+        MacroStepSuggestion(device: device, command: command, delayMs: Int32(delayMs), isToggle: isToggle)
     }
 }

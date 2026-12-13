@@ -31,3 +31,29 @@ fun suggestStartMacro(devices: List<Device>): List<MacroStepSuggestion> {
 
 private fun Device.recordedCommand(button: RemoteButton): Command? =
     commands.orEmpty().firstOrNull { it.button == button && it.id != null }
+
+/** The macro these steps make up, or null if there are none (the hub needs at least one command). The last step's delay is dropped, as nothing follows it. */
+fun List<MacroStepSuggestion>.toMacro(name: String): Macro? {
+    if (isEmpty()) return null
+    return Macro(name = name, commandIds = map { it.command.id!! }, delays = dropLast(1).map { it.delayMs })
+}
+
+/**
+ * This scene prepared to be sent as an update with the given macros. The hub treats an update as a full replacement:
+ * fields left out are cleared, and the devices are rebuilt from [Scene.deviceIds]. Everything else is therefore
+ * carried over. Other macros are left out, as the hub adds those to the scene rather than replacing them.
+ */
+fun Scene.forUpdate(
+    startMacroId: Int? = this.startMacroId ?: startMacro?.id,
+    stopMacroId: Int? = this.stopMacroId ?: stopMacro?.id,
+): Scene = Scene(
+    id = id,
+    name = name,
+    imageId = imageId ?: image?.id,
+    symbol = symbol,
+    bluetoothAddress = bluetoothAddress,
+    keymap = keymap,
+    deviceIds = deviceIds ?: devices.orEmpty().mapNotNull { it.id },
+    startMacroId = startMacroId,
+    stopMacroId = stopMacroId,
+)
