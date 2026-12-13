@@ -124,7 +124,7 @@ struct DeviceCommandAssistant: View {
                         Button("Edit \(command.name)") { editing = command }
                         Button("Delete \(command.name)", role: .destructive) { commandToDelete = command }
                     } label: {
-                        Text(command.name)
+                        Label { Text(command.name) } icon: { CommandButtonIcon(button: command.button) }
                     }
                     .foregroundStyle(.primary)
                 }
@@ -135,7 +135,7 @@ struct DeviceCommandAssistant: View {
                 ForEach(available, id: \.self) { button in
                     Button { creating = button } label: {
                         HStack {
-                            Text(button.displayName)
+                            Label { Text(button.displayName) } icon: { CommandButtonIcon(button: button) }
                             Spacer()
                             Image(systemName: "plus")
                         }

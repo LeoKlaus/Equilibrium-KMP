@@ -37,7 +37,13 @@ fun Caption(text: String) {
 }
 
 @Composable
-fun ValueRow(label: String, value: String, enabled: Boolean = true, onClick: (() -> Unit)? = null) {
+fun ValueRow(
+    label: String,
+    value: String,
+    enabled: Boolean = true,
+    leading: (@Composable () -> Unit)? = null,
+    onClick: (() -> Unit)? = null,
+) {
     val interactive = enabled && onClick != null
     Row(
         modifier = Modifier
@@ -47,7 +53,10 @@ fun ValueRow(label: String, value: String, enabled: Boolean = true, onClick: (()
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            leading?.invoke()
+            Text(label, color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(value, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (interactive) {

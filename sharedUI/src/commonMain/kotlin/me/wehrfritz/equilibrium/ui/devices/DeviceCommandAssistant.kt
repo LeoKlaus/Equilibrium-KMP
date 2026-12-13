@@ -53,6 +53,7 @@ import me.wehrfritz.equilibrium.api.previous
 import me.wehrfritz.equilibrium.api.progress
 import me.wehrfritz.equilibrium.api.skipped
 import me.wehrfritz.equilibrium.ui.LocalEquilibriumSession
+import me.wehrfritz.equilibrium.ui.components.CommandButtonIcon
 import me.wehrfritz.equilibrium.ui.components.DeleteConfirmDialog
 import me.wehrfritz.equilibrium.ui.components.SectionLabel
 import me.wehrfritz.equilibrium.ui.components.ValueRow
@@ -227,7 +228,7 @@ private fun CommandsStep(
         recorded.forEach { command ->
             var menuOpen by remember { mutableStateOf(false) }
             Box {
-                ValueRow(command.name, "") { menuOpen = true }
+                ValueRow(command.name, "", leading = { CommandButtonIcon(command.button) }) { menuOpen = true }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     DropdownMenuItem(text = { Text("Test ${command.name}") }, onClick = { menuOpen = false; test(command) })
                     DropdownMenuItem(text = { Text("Edit ${command.name}") }, onClick = { menuOpen = false; onEdit(command) })
@@ -244,7 +245,7 @@ private fun CommandsStep(
     if (available.isNotEmpty()) {
         SectionLabel("Available Commands")
         available.forEach { button ->
-            ValueRow(button.displayName, "") { onCreate(button) }
+            ValueRow(button.displayName, "", leading = { CommandButtonIcon(button) }) { onCreate(button) }
             HorizontalDivider()
         }
     }
