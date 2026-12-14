@@ -101,3 +101,15 @@ fun Scene.forUpdate(
     stopMacroId = stopMacroId,
     macroIds = emptyList(), // hub rejects null and appends listed macros
 )
+
+/** This scene prepared to be sent as an update that adds the macros with [macroIds]; see [forUpdate]. */
+fun Scene.forAttaching(macroIds: List<Int>): Scene = forUpdate().copy(macroIds = macroIds)
+
+/** The macros that can still be added to this scene as shortcuts: not its start or stop macro, and not added yet. */
+fun List<Macro>.attachableTo(scene: Scene): List<Macro> {
+    val taken = setOfNotNull(
+        scene.startMacroId ?: scene.startMacro?.id,
+        scene.stopMacroId ?: scene.stopMacro?.id,
+    ) + scene.macros.orEmpty().mapNotNull { it.id }
+    return filter { it.id != null && it.id !in taken }
+}

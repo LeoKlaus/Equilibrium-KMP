@@ -18,6 +18,8 @@ struct SceneSetupAssistant: View {
     @State private var saving = false
     @State private var devices: [Device] = []
     @State private var addingCommand = false
+    @State private var otherMacros: [Macro]?
+    @State private var selectedMacros: Set<Int32> = []
     @FocusState private var focusedStep: UUID?
 
     init(scene: SharedLogic.Scene, onClose: @escaping () -> Void) {
@@ -60,6 +62,37 @@ struct SceneSetupAssistant: View {
         }
     }
 
+    @Sendable
+    private func loadOtherMacros() async {
+        guard step == .otherMacros else { return }
+        do {
+            otherMacros = MacroSuggestionsKt.attachableTo(try await session.loadMacros(), scene: scene)
+        } catch {
+            otherMacros = []
+            if !Task.isCancelled {
+                ErrorHandler.shared.handle(error, while: "getting macros from hub")
+            }
+        }
+    }
+
+    /// Adds the selected macros to the scene as shortcuts, then moves on; nothing is saved if none are selected.
+    private func attachMacros() {
+        guard !selectedMacros.isEmpty else {
+            step = step.next
+            return
+        }
+        saving = true
+        Task {
+            do {
+                scene = try await session.updateScene(scene.forAttaching(macroIds: selectedMacros.map { KotlinInt(int: $0) }))
+                step = step.next
+            } catch {
+                ErrorHandler.shared.handle(error, while: "adding macros")
+            }
+            saving = false
+        }
+    }
+
     private func setInput(_ command: Command?, of device: Device) {
         startSteps = MacroSuggestionsKt.withInput(startSteps.map(\.suggestion), device: device, command: command).map(MacroStep.init)
     }
@@ -83,6 +116,8 @@ struct SceneSetupAssistant: View {
                     withInputs: false,
                     onNext: { saveMacro(stopSteps, prefix: "Stop") { $0.forUpdate(startMacroId: $0.startMacroId ?? $0.startMacro?.id, stopMacroId: $1) } }
                 )
+            case .otherMacros:
+                otherMacrosSections()
             case .done:
                 Section {
                     Text("\(scene.name ?? "The scene") is set up.")
@@ -132,12 +167,60 @@ struct SceneSetupAssistant: View {
             }
         }
         .task(loadDevices)
+        .task(id: step, loadOtherMacros)
         .safeAreaInset(edge: .top, spacing: 0) {
             if let progress = step.progress {
                 ProgressView(value: Double(progress.first?.intValue ?? 0), total: Double(progress.second?.intValue ?? 1))
                     .padding(.horizontal)
                     .padding(.vertical, 8)
             }
+        }
+    }
+
+    @ViewBuilder
+    private func otherMacrosSections() -> some View {
+        Section {
+            Text("Macros you select here are available as shortcuts for this scene.")
+        }
+        Section("Macros") {
+            if let macros = otherMacros {
+                if macros.isEmpty {
+                    Text("There are no other macros to add.")
+                        .foregroundStyle(.secondary)
+                }
+                ForEach(macros, id: \.self) { macro in
+                    let id = macro.id?.int32Value ?? 0
+                    Button {
+                        if selectedMacros.contains(id) { selectedMacros.remove(id) } else { selectedMacros.insert(id) }
+                    } label: {
+                        HStack {
+                            Text(macro.name ?? "Unnamed Macro")
+                            Spacer()
+                            if selectedMacros.contains(id) {
+                                Image(systemName: "checkmark")
+                            }
+                        }
+                    }
+                    .foregroundStyle(.primary)
+                }
+            } else {
+                ProgressView()
+            }
+        }
+        Section {
+            Button(action: attachMacros) {
+                if saving {
+                    HStack {
+                        ProgressView()
+                        Text("Saving...")
+                    }
+                } else {
+                    Text(selectedMacros.isEmpty ? "Next" : "Save and continue")
+                }
+            }
+            .disabled(saving)
+            Button("Skip") { step = step.next }
+                .disabled(saving)
         }
     }
 

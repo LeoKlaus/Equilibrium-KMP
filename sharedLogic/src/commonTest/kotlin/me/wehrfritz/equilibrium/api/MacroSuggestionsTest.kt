@@ -116,6 +116,25 @@ class MacroSuggestionsTest {
     }
 
     @Test
+    fun attachableMacrosLeaveOutStartStopAndAttached() {
+        val macros = (1..5).map { Macro(id = it, name = "M$it") } + Macro(name = "Unsaved")
+        val scene = Scene(name = "S", startMacroId = 1, stopMacro = macros[1], macros = listOf(macros[2]))
+
+        assertEquals(listOf(4, 5), macros.attachableTo(scene).map { it.id })
+    }
+
+    @Test
+    fun attachingSendsTheMacroIdsAndKeepsStartAndStop() {
+        val scene = Scene(id = 3, name = "S", startMacroId = 1, stopMacroId = 2, deviceIds = listOf(8))
+
+        val update = scene.forAttaching(listOf(4, 5))
+
+        assertEquals(listOf(4, 5), update.macroIds)
+        assertEquals(1, update.startMacroId)
+        assertEquals(2, update.stopMacroId)
+    }
+
+    @Test
     fun devicesWithSeveralInputsNeedAChoice() {
         val tv = device("TV", input("HDMI 1"), input("HDMI 2"))
         val box = device("Box", input("Only"))

@@ -4,6 +4,7 @@ package me.wehrfritz.equilibrium.api
 enum class SceneSetupStep {
     START_MACRO,
     STOP_MACRO,
+    OTHER_MACROS,
     DONE;
 
     /** The step after this one. */

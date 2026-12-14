@@ -17,7 +17,9 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.CircularProgressIndicator
@@ -49,6 +51,9 @@ import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
 import me.wehrfritz.equilibrium.api.Command
 import me.wehrfritz.equilibrium.api.Device
+import me.wehrfritz.equilibrium.api.Macro
+import me.wehrfritz.equilibrium.api.attachableTo
+import me.wehrfritz.equilibrium.api.forAttaching
 import me.wehrfritz.equilibrium.api.MacroStepSuggestion
 import me.wehrfritz.equilibrium.api.Scene
 import me.wehrfritz.equilibrium.api.SceneSetupStep
@@ -87,6 +92,20 @@ fun SceneSetupAssistant(initial: Scene, onDone: () -> Unit, onError: (String) ->
     var step by remember { mutableStateOf(SceneSetupStep.first) }
     var loaded by remember { mutableStateOf(false) }
     var sceneDevices by remember { mutableStateOf<List<Device>>(emptyList()) }
+    var otherMacros by remember { mutableStateOf<List<Macro>?>(null) }
+    val selectedMacros = remember { mutableStateListOf<Int>() }
+
+    LaunchedEffect(step) {
+        if (step != SceneSetupStep.OTHER_MACROS) return@LaunchedEffect
+        try {
+            otherMacros = session.loadMacros().attachableTo(scene)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            otherMacros = emptyList()
+            onError("Couldn't load macros: ${e.message ?: e::class.simpleName}")
+        }
+    }
 
     LaunchedEffect(initial) {
         try {
@@ -119,6 +138,27 @@ fun SceneSetupAssistant(initial: Scene, onDone: () -> Unit, onError: (String) ->
                 throw e
             } catch (e: Exception) {
                 onError("Couldn't save macro: ${e.message ?: e::class.simpleName}")
+            } finally {
+                saving = false
+            }
+        }
+    }
+
+    /** Adds the selected macros to the scene as shortcuts, then moves on; nothing is saved if none are selected. */
+    fun attachMacros() {
+        if (selectedMacros.isEmpty()) {
+            step = step.next
+            return
+        }
+        saving = true
+        scope.launch {
+            try {
+                scene = session.updateScene(scene.forAttaching(selectedMacros.toList()))
+                step = step.next
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                onError("Couldn't add macros: ${e.message ?: e::class.simpleName}")
             } finally {
                 saving = false
             }
@@ -168,6 +208,13 @@ fun SceneSetupAssistant(initial: Scene, onDone: () -> Unit, onError: (String) ->
                         onNext = { saveMacro(stopSteps, "Stop") { scene, id -> scene.forUpdate(stopMacroId = id) } },
                         onSkip = { step = step.next },
                     )
+                    SceneSetupStep.OTHER_MACROS -> OtherMacrosStep(
+                        macros = otherMacros,
+                        selected = selectedMacros,
+                        saving = saving,
+                        onNext = ::attachMacros,
+                        onSkip = { step = step.next },
+                    )
                     SceneSetupStep.DONE -> {
                         Text("${scene.name ?: "The scene"} is set up.", style = MaterialTheme.typography.bodyLarge)
                         Button(onClick = onDone, modifier = Modifier.fillMaxWidth()) { Text("Done") }
@@ -176,6 +223,53 @@ fun SceneSetupAssistant(initial: Scene, onDone: () -> Unit, onError: (String) ->
             }
         }
     }
+}
+
+@Composable
+private fun OtherMacrosStep(
+    macros: List<Macro>?,
+    selected: MutableList<Int>,
+    saving: Boolean,
+    onNext: () -> Unit,
+    onSkip: () -> Unit,
+) {
+    Text("Other macros", style = MaterialTheme.typography.titleLarge)
+    Text("Macros you select here are available as shortcuts for this scene.", style = MaterialTheme.typography.bodyLarge)
+
+    SectionLabel("Macros")
+    when {
+        macros == null -> CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+        macros.isEmpty() -> Text(
+            "There are no other macros to add.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        else -> macros.forEach { macro ->
+            val id = macro.id!!
+            Row(
+                Modifier.fillMaxWidth()
+                    .toggleable(
+                        value = id in selected,
+                        onValueChange = { on -> if (on) selected.add(id) else selected.remove(id) },
+                    )
+                    .padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Checkbox(checked = id in selected, onCheckedChange = null)
+                Text(macro.name ?: "Unnamed Macro", modifier = Modifier.padding(start = 12.dp))
+            }
+        }
+    }
+
+    Button(onClick = onNext, enabled = !saving, modifier = Modifier.fillMaxWidth()) {
+        if (saving) {
+            CircularProgressIndicator(Modifier.padding(end = 8.dp).size(18.dp), strokeWidth = 2.dp)
+            Text("Saving…")
+        } else {
+            Text(if (selected.isEmpty()) "Next" else "Save and continue")
+        }
+    }
+    OutlinedButton(onClick = onSkip, enabled = !saving, modifier = Modifier.fillMaxWidth()) { Text("Skip") }
 }
 
 @Composable
