@@ -9,9 +9,11 @@ struct iOSApp: App {
     @State private var tappedErrorToast: ErrorToast?
 
     init() {
-        let repository = HubRepository(store: AppleKeyValueStore(suiteName: nil))
+        let repository = HubRepository(store: AppleKeyValueStore(suiteName: Self.appGroup))
         _session = State(initialValue: HubSession(repository: repository))
     }
+
+    static let appGroup = "group.me.wehrfritz.equilibrium"
 
     var body: some SwiftUI.Scene {
         WindowGroup {
