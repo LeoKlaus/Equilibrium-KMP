@@ -10,6 +10,7 @@ data class MacroStepSuggestion(
 
 const val POWER_DELAY_MS = 1000
 const val INPUT_DELAY_MS = 500
+const val POWER_OFF_DELAY_MS = 50
 
 /**
  * Suggests the steps of a scene's start macro for its [devices]: every device is powered on first, so they can boot
@@ -29,6 +30,13 @@ fun suggestStartMacro(devices: List<Device>): List<MacroStepSuggestion> {
     return power + inputs
 }
 
+/** Suggests the steps of a scene's stop macro: every device is powered off, in the reverse order of the start macro. */
+fun suggestStopMacro(devices: List<Device>): List<MacroStepSuggestion> = devices.asReversed().mapNotNull { device ->
+    val off = device.recordedCommand(RemoteButton.POWER_OFF)
+    val toggle = device.recordedCommand(RemoteButton.POWER_TOGGLE)
+    (off ?: toggle)?.let { MacroStepSuggestion(device, it, POWER_OFF_DELAY_MS, isToggle = off == null) }
+}
+
 private fun Device.recordedCommand(button: RemoteButton): Command? =
     commands.orEmpty().firstOrNull { it.button == button && it.id != null }
 
@@ -39,6 +47,11 @@ fun suggestStep(device: Device, command: Command): MacroStepSuggestion = MacroSt
     delayMs = if (command.commandGroup == CommandGroupType.POWER) POWER_DELAY_MS else INPUT_DELAY_MS,
     isToggle = command.button == RemoteButton.POWER_TOGGLE,
 )
+
+/** Like [suggestStep] for a stop macro, where devices powering off need no long wait. */
+fun suggestStopStep(device: Device, command: Command): MacroStepSuggestion = suggestStep(device, command).let {
+    if (command.commandGroup == CommandGroupType.POWER) it.copy(delayMs = POWER_OFF_DELAY_MS) else it
+}
 
 /** The commands of [device] that select an input. */
 fun Device.inputCommands(): List<Command> = commandsIn(CommandGroupType.INPUT).filter { it.id != null }

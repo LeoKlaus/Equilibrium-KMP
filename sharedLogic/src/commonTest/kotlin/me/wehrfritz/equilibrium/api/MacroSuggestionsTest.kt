@@ -43,6 +43,29 @@ class MacroSuggestionsTest {
     }
 
     @Test
+    fun stopMacroPowersOffInReverseOrderAndSkipsInputs() {
+        val tv = device("TV", power(RemoteButton.POWER_ON), power(RemoteButton.POWER_OFF), input("HDMI 1"))
+        val box = device("Box", power(RemoteButton.POWER_TOGGLE))
+        val receiver = device("Receiver", power(RemoteButton.POWER_ON))
+
+        val steps = suggestStopMacro(listOf(tv, box, receiver))
+
+        assertEquals(listOf("Box", "TV"), steps.map { it.device.name })
+        assertEquals(listOf(RemoteButton.POWER_TOGGLE, RemoteButton.POWER_OFF), steps.map { it.command.button })
+        assertEquals(listOf(true, false), steps.map { it.isToggle })
+        assertEquals(listOf(POWER_OFF_DELAY_MS, POWER_OFF_DELAY_MS), steps.map { it.delayMs })
+    }
+
+    @Test
+    fun addedStopStepsWaitBriefly() {
+        val off = power(RemoteButton.POWER_OFF)
+        val tv = device("TV", off, input("HDMI 1"))
+
+        assertEquals(POWER_OFF_DELAY_MS, suggestStopStep(tv, off).delayMs)
+        assertEquals(POWER_DELAY_MS, suggestStep(tv, off).delayMs)
+    }
+
+    @Test
     fun onlyASingleInputIsSuggested() {
         val tv = device("TV", power(RemoteButton.POWER_ON), input("HDMI 1"), input("HDMI 2"))
 

@@ -13,6 +13,7 @@ struct SceneSetupAssistant: View {
     @State private var scene: SharedLogic.Scene
     @State private var step = SceneSetupStep.companion.first
     @State private var startSteps: [MacroStep] = []
+    @State private var stopSteps: [MacroStep] = []
     @State private var loaded = false
     @State private var saving = false
     @State private var devices: [Device] = []
@@ -31,6 +32,7 @@ struct SceneSetupAssistant: View {
         do {
             devices = try await session.loadDevices().filter { device in device.id.map { ids.contains($0.int32Value) } ?? false }
             startSteps = MacroSuggestionsKt.suggestStartMacro(devices: devices).map(MacroStep.init)
+            stopSteps = MacroSuggestionsKt.suggestStopMacro(devices: devices).map(MacroStep.init)
         } catch {
             if !Task.isCancelled {
                 ErrorHandler.shared.handle(error, while: "getting devices from hub")
@@ -39,10 +41,9 @@ struct SceneSetupAssistant: View {
         loaded = true
     }
 
-    /// Saves the steps as the scene's start macro, then moves on; nothing is saved if there are no steps.
-    private func saveStartMacro() {
-        let name = "Start \(scene.name ?? "")".trimmingCharacters(in: .whitespaces)
-        guard let macro = MacroSuggestionsKt.toMacro(startSteps.map(\.suggestion), name: name) else {
+    private func saveMacro(_ steps: [MacroStep], prefix: String, setOn: @escaping (SharedLogic.Scene, KotlinInt) -> SharedLogic.Scene) {
+        let name = "\(prefix) \(scene.name ?? "")".trimmingCharacters(in: .whitespaces)
+        guard let macro = MacroSuggestionsKt.toMacro(steps.map(\.suggestion), name: name) else {
             step = step.next
             return
         }
@@ -50,9 +51,7 @@ struct SceneSetupAssistant: View {
         Task {
             do {
                 let saved = try await session.createMacro(macro)
-                scene = try await session.updateScene(
-                    scene.forUpdate(startMacroId: saved.id, stopMacroId: scene.stopMacroId ?? scene.stopMacro?.id)
-                )
+                scene = try await session.updateScene(setOn(scene, saved.id!))
                 step = step.next
             } catch {
                 ErrorHandler.shared.handle(error, while: "saving macro")
@@ -73,16 +72,16 @@ struct SceneSetupAssistant: View {
                     "This macro runs every time the scene is started. It usually turns on the devices and switches their inputs.",
                     steps: $startSteps,
                     showsSteps: loaded,
-                    editable: true,
-                    onNext: saveStartMacro
+                    withInputs: true,
+                    onNext: { saveMacro(startSteps, prefix: "Start") { $0.forUpdate(startMacroId: $1, stopMacroId: $0.stopMacroId ?? $0.stopMacro?.id) } }
                 )
             case .stopMacro:
                 macroSections(
                     "This macro runs every time the scene is stopped. It usually turns the devices off again.",
-                    steps: .constant([]),
-                    showsSteps: true,
-                    editable: false,
-                    onNext: { step = step.next }
+                    steps: $stopSteps,
+                    showsSteps: loaded,
+                    withInputs: false,
+                    onNext: { saveMacro(stopSteps, prefix: "Stop") { $0.forUpdate(startMacroId: $0.startMacroId ?? $0.startMacro?.id, stopMacroId: $1) } }
                 )
             case .done:
                 Section {
@@ -98,7 +97,11 @@ struct SceneSetupAssistant: View {
         .sheet(isPresented: $addingCommand) {
             NavigationStack {
                 CommandPicker(devices: devices) { device, command in
-                    startSteps.append(MacroStep(MacroSuggestionsKt.suggestStep(device: device, command: command)))
+                    if step == .stopMacro {
+                        stopSteps.append(MacroStep(MacroSuggestionsKt.suggestStopStep(device: device, command: command)))
+                    } else {
+                        startSteps.append(MacroStep(MacroSuggestionsKt.suggestStep(device: device, command: command)))
+                    }
                     addingCommand = false
                 }
                 .toolbar {
@@ -143,7 +146,7 @@ struct SceneSetupAssistant: View {
         _ description: String,
         steps: Binding<[MacroStep]>,
         showsSteps: Bool,
-        editable: Bool,
+        withInputs: Bool,
         onNext: @escaping () -> Void
     ) -> some View {
         Section {
@@ -186,12 +189,14 @@ struct SceneSetupAssistant: View {
                 Text("Some devices only have a power toggle, which switches them off if they are already on.")
             }
         }
-        if editable {
+        if showsSteps {
             Section {
                 Button { addingCommand = true } label: {
                     Label("Add command", systemImage: "plus")
                 }
             }
+        }
+        if withInputs {
             let inputDevices = MacroSuggestionsKt.withInputChoice(devices)
             if !inputDevices.isEmpty {
                 Section {

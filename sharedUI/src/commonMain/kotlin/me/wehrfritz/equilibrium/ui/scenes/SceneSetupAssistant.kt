@@ -62,6 +62,8 @@ import me.wehrfritz.equilibrium.api.suggestStep
 import me.wehrfritz.equilibrium.api.withInput
 import me.wehrfritz.equilibrium.api.withInputChoice
 import me.wehrfritz.equilibrium.api.suggestStartMacro
+import me.wehrfritz.equilibrium.api.suggestStopMacro
+import me.wehrfritz.equilibrium.api.suggestStopStep
 import me.wehrfritz.equilibrium.api.toMacro
 import me.wehrfritz.equilibrium.ui.LocalEquilibriumSession
 import me.wehrfritz.equilibrium.ui.components.CommandButtonIcon
@@ -81,6 +83,7 @@ fun SceneSetupAssistant(initial: Scene, onDone: () -> Unit, onError: (String) ->
     var scene by remember { mutableStateOf(initial) }
     var saving by remember { mutableStateOf(false) }
     val startSteps: SnapshotStateList<MacroStepSuggestion> = remember { mutableStateListOf() }
+    val stopSteps: SnapshotStateList<MacroStepSuggestion> = remember { mutableStateListOf() }
     var step by remember { mutableStateOf(SceneSetupStep.first) }
     var loaded by remember { mutableStateOf(false) }
     var sceneDevices by remember { mutableStateOf<List<Device>>(emptyList()) }
@@ -90,6 +93,7 @@ fun SceneSetupAssistant(initial: Scene, onDone: () -> Unit, onError: (String) ->
             val ids = (initial.deviceIds.orEmpty() + initial.devices.orEmpty().mapNotNull { it.id }).toSet()
             sceneDevices = session.loadDevices().filter { it.id in ids }
             startSteps.addAll(suggestStartMacro(sceneDevices))
+            stopSteps.addAll(suggestStopMacro(sceneDevices))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -149,7 +153,7 @@ fun SceneSetupAssistant(initial: Scene, onDone: () -> Unit, onError: (String) ->
                         "This macro runs every time the scene is started. It usually turns on the devices and switches their inputs.",
                         steps = if (loaded) startSteps else null,
                         devices = sceneDevices,
-                        editable = true,
+                        withInputs = true,
                         saving = saving,
                         onNext = { saveMacro(startSteps, "Start") { scene, id -> scene.forUpdate(startMacroId = id) } },
                         onSkip = { step = step.next },
@@ -157,11 +161,11 @@ fun SceneSetupAssistant(initial: Scene, onDone: () -> Unit, onError: (String) ->
                     SceneSetupStep.STOP_MACRO -> MacroStep(
                         "Stop macro",
                         "This macro runs every time the scene is stopped. It usually turns the devices off again.",
-                        steps = mutableListOf(),
+                        steps = if (loaded) stopSteps else null,
                         devices = sceneDevices,
-                        editable = false,
-                        saving = false,
-                        onNext = { step = step.next },
+                        withInputs = false,
+                        saving = saving,
+                        onNext = { saveMacro(stopSteps, "Stop") { scene, id -> scene.forUpdate(stopMacroId = id) } },
                         onSkip = { step = step.next },
                     )
                     SceneSetupStep.DONE -> {
@@ -180,7 +184,7 @@ private fun MacroStep(
     description: String,
     steps: MutableList<MacroStepSuggestion>?,
     devices: List<Device>,
-    editable: Boolean,
+    withInputs: Boolean,
     saving: Boolean,
     onNext: () -> Unit,
     onSkip: () -> Unit,
@@ -244,12 +248,12 @@ private fun MacroStep(
     var adding by remember { mutableStateOf(false) }
     var choosingInputOf by remember { mutableStateOf<Device?>(null) }
 
-    if (steps != null && editable) {
+    if (steps != null) {
         TextButton(onClick = { adding = true }) {
             Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.padding(end = 8.dp).size(18.dp))
             Text("Add command")
         }
-        val inputDevices = devices.withInputChoice()
+        val inputDevices = if (withInputs) devices.withInputChoice() else emptyList()
         if (inputDevices.isNotEmpty()) {
             SectionLabel("Inputs")
             inputDevices.forEach { device ->
@@ -278,7 +282,7 @@ private fun MacroStep(
                         SectionLabel(device.name)
                         device.commands.orEmpty().filter { it.id != null }.forEach { command ->
                             OptionRow(command.name, selected = false) {
-                                steps.add(suggestStep(device, command))
+                                steps.add(if (withInputs) suggestStep(device, command) else suggestStopStep(device, command))
                                 adding = false
                             }
                         }
