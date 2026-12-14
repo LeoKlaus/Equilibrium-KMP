@@ -72,6 +72,7 @@ import me.wehrfritz.equilibrium.api.suggestStopStep
 import me.wehrfritz.equilibrium.api.toMacro
 import me.wehrfritz.equilibrium.ui.LocalEquilibriumSession
 import me.wehrfritz.equilibrium.ui.components.CommandButtonIcon
+import me.wehrfritz.equilibrium.ui.settings.CreateMacroScreen
 import me.wehrfritz.equilibrium.ui.components.OptionRow
 import me.wehrfritz.equilibrium.ui.components.SectionLabel
 import me.wehrfritz.equilibrium.ui.components.ValueRow
@@ -94,8 +95,10 @@ fun SceneSetupAssistant(initial: Scene, onDone: () -> Unit, onError: (String) ->
     var sceneDevices by remember { mutableStateOf<List<Device>>(emptyList()) }
     var otherMacros by remember { mutableStateOf<List<Macro>?>(null) }
     val selectedMacros = remember { mutableStateListOf<Int>() }
+    var creatingMacro by remember { mutableStateOf(false) }
+    var macroReloads by remember { mutableStateOf(0) }
 
-    LaunchedEffect(step) {
+    LaunchedEffect(step, macroReloads) {
         if (step != SceneSetupStep.OTHER_MACROS) return@LaunchedEffect
         try {
             otherMacros = session.loadMacros().attachableTo(scene)
@@ -165,6 +168,20 @@ fun SceneSetupAssistant(initial: Scene, onDone: () -> Unit, onError: (String) ->
         }
     }
 
+    if (creatingMacro) {
+        CreateMacroScreen(
+            onBack = { creatingMacro = false },
+            onSaved = { macro ->
+                macro.id?.let { selectedMacros.add(it) }
+                otherMacros = null
+                macroReloads++
+                creatingMacro = false
+            },
+            onError = onError,
+        )
+        return
+    }
+
     Scaffold(
         contentWindowInsets = WindowInsets(0),
         topBar = {
@@ -212,6 +229,7 @@ fun SceneSetupAssistant(initial: Scene, onDone: () -> Unit, onError: (String) ->
                         macros = otherMacros,
                         selected = selectedMacros,
                         saving = saving,
+                        onNew = { creatingMacro = true },
                         onNext = ::attachMacros,
                         onSkip = { step = step.next },
                     )
@@ -230,6 +248,7 @@ private fun OtherMacrosStep(
     macros: List<Macro>?,
     selected: MutableList<Int>,
     saving: Boolean,
+    onNew: () -> Unit,
     onNext: () -> Unit,
     onSkip: () -> Unit,
 ) {
@@ -259,6 +278,11 @@ private fun OtherMacrosStep(
                 Text(macro.name ?: "Unnamed Macro", modifier = Modifier.padding(start = 12.dp))
             }
         }
+    }
+
+    TextButton(onClick = onNew) {
+        Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.padding(end = 8.dp).size(18.dp))
+        Text("New macro")
     }
 
     Button(onClick = onNext, enabled = !saving, modifier = Modifier.fillMaxWidth()) {
@@ -295,48 +319,7 @@ private fun MacroStep(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         else -> {
-            steps.forEachIndexed { index, step ->
-                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    CommandButtonIcon(step.command.button)
-                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                        Text(step.command.name)
-                        Text(
-                            step.device.name,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    IconButton(onClick = { steps.move(index, index - 1) }, enabled = index > 0) {
-                        Icon(Icons.Filled.KeyboardArrowUp, "Move up")
-                    }
-                    IconButton(onClick = { steps.move(index, index + 1) }, enabled = index < steps.lastIndex) {
-                        Icon(Icons.Filled.KeyboardArrowDown, "Move down")
-                    }
-                    IconButton(onClick = { steps.removeAt(index) }) { Icon(Icons.Filled.Close, "Remove") }
-                }
-                if (index < steps.lastIndex) {
-                    var text by remember(step.delayMs) { mutableStateOf(step.delayMs.toString()) }
-                    OutlinedTextField(
-                        value = text,
-                        onValueChange = { input ->
-                            text = input.filter { it.isDigit() }.take(6)
-                            steps[index] = step.copy(delayMs = text.toIntOrNull() ?: 0)
-                        },
-                        label = { Text("Wait after (ms)") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-                HorizontalDivider()
-            }
-            if (steps.any { it.isToggle }) {
-                Text(
-                    "Some devices only have a power toggle, which switches them off if they are already on.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            MacroStepList(steps)
         }
     }
     var adding by remember { mutableStateOf(false) }
@@ -363,26 +346,13 @@ private fun MacroStep(
     }
 
     if (adding && steps != null) {
-        AlertDialog(
-            onDismissRequest = { adding = false },
-            confirmButton = {},
-            dismissButton = { TextButton(onClick = { adding = false }) { Text("Cancel") } },
-            title = { Text("Add command") },
-            text = {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    val withCommands = devices.filter { device -> device.commands.orEmpty().any { it.id != null } }
-                    if (withCommands.isEmpty()) Text("The scene's devices have no commands yet.")
-                    withCommands.forEach { device ->
-                        SectionLabel(device.name)
-                        device.commands.orEmpty().filter { it.id != null }.forEach { command ->
-                            OptionRow(command.name, selected = false) {
-                                steps.add(if (withInputs) suggestStep(device, command) else suggestStopStep(device, command))
-                                adding = false
-                            }
-                        }
-                    }
-                }
+        AddCommandDialog(
+            devices = devices,
+            onPick = { device, command ->
+                steps.add(if (withInputs) suggestStep(device, command) else suggestStopStep(device, command))
+                adding = false
             },
+            onDismiss = { adding = false },
         )
     }
 
@@ -421,8 +391,4 @@ private fun MacroStep(
         }
     }
     OutlinedButton(onClick = onSkip, enabled = !saving, modifier = Modifier.fillMaxWidth()) { Text("Skip") }
-}
-
-private fun <T> MutableList<T>.move(from: Int, to: Int) {
-    add(to, removeAt(from))
 }

@@ -5,6 +5,9 @@ struct MacrosView: View {
 
     @Environment(HubSession.self) private var session
 
+    @State private var creating = false
+    @State private var reloads = 0
+
     var body: some View {
         ManagedListView(
             title: "Macros",
@@ -18,7 +21,19 @@ struct MacrosView: View {
                 return count == 1 ? "1 command" : "\(count) commands"
             },
             executeLabel: "Execute",
-            execute: session.sendMacro
+            execute: session.sendMacro,
+            reloadToken: reloads
         )
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button { creating = true } label: { Label("New macro", systemImage: "plus") }
+            }
+        }
+        .navigationDestination(isPresented: $creating) {
+            CreateMacroView { _ in
+                creating = false
+                reloads += 1
+            }
+        }
     }
 }

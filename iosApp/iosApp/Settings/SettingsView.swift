@@ -39,7 +39,7 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    Toggle("Invert Images in Dark Mode", isOn: $invertImagesInDarkMode)
+                    Toggle("Invert Images in Dark Mode", systemImage: "circle.lefthalf.filled.righthalf.striped.horizontal", isOn: $invertImagesInDarkMode)
                 } footer: {
                     Text("Inverts all images for scenes and devices while in dark mode (especially useful for black & white icons).")
                 }

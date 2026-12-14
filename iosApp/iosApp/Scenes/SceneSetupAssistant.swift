@@ -20,6 +20,8 @@ struct SceneSetupAssistant: View {
     @State private var addingCommand = false
     @State private var otherMacros: [Macro]?
     @State private var selectedMacros: Set<Int32> = []
+    @State private var creatingMacro = false
+    @State private var macroReloads = 0
     @FocusState private var focusedStep: UUID?
 
     init(scene: SharedLogic.Scene, onClose: @escaping () -> Void) {
@@ -40,6 +42,8 @@ struct SceneSetupAssistant: View {
                 ErrorHandler.shared.handle(error, while: "getting devices from hub")
             }
         }
+        // A cancelled load must not count, or the devices would never be fetched again.
+        guard !Task.isCancelled else { return }
         loaded = true
     }
 
@@ -167,7 +171,15 @@ struct SceneSetupAssistant: View {
             }
         }
         .task(loadDevices)
-        .task(id: step, loadOtherMacros)
+        .task(id: [step.ordinal, Int32(macroReloads)], loadOtherMacros)
+        .navigationDestination(isPresented: $creatingMacro) {
+            CreateMacroView { macro in
+                if let id = macro.id { selectedMacros.insert(id.int32Value) }
+                otherMacros = nil
+                macroReloads += 1
+                creatingMacro = false
+            }
+        }
         .safeAreaInset(edge: .top, spacing: 0) {
             if let progress = step.progress {
                 ProgressView(value: Double(progress.first?.intValue ?? 0), total: Double(progress.second?.intValue ?? 1))
@@ -208,6 +220,11 @@ struct SceneSetupAssistant: View {
             }
         }
         Section {
+            Button { creatingMacro = true } label: {
+                Label("New macro", systemImage: "plus")
+            }
+        }
+        Section {
             Button(action: attachMacros) {
                 if saving {
                     HStack {
@@ -243,25 +260,7 @@ struct SceneSetupAssistant: View {
                     .foregroundStyle(.secondary)
             }
             ForEach(steps) { $row in
-                VStack(alignment: .leading) {
-                    HStack {
-                        Label { Text(row.command.name) } icon: { CommandButtonIcon(button: row.command.button) }
-                        Spacer()
-                        Text(row.device.name)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    if row.id != steps.wrappedValue.last?.id {
-                        LabeledContent("Wait after (ms)") {
-                            TextField("ms", value: $row.delayMs, format: .number)
-                                .keyboardType(.numberPad)
-                                .multilineTextAlignment(.trailing)
-                                .focused($focusedStep, equals: row.id)
-                        }
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                    }
-                }
+                MacroStepRow(row: $row, isLast: row.id == steps.wrappedValue.last?.id, focus: $focusedStep)
             }
             .onMove { steps.wrappedValue.move(fromOffsets: $0, toOffset: $1) }
             .onDelete { steps.wrappedValue.remove(atOffsets: $0) }
@@ -317,47 +316,5 @@ struct SceneSetupAssistant: View {
             Button("Skip") { step = step.next }
                 .disabled(saving)
         }
-    }
-}
-
-/// A suggested macro step the user can reorder, remove and set the delay of.
-private struct MacroStep: Identifiable {
-    let id = UUID()
-    let device: Device
-    let command: Command
-    var delayMs: Int
-    let isToggle: Bool
-
-    init(_ suggestion: MacroStepSuggestion) {
-        device = suggestion.device
-        command = suggestion.command
-        delayMs = Int(suggestion.delayMs)
-        isToggle = suggestion.isToggle
-    }
-
-    var suggestion: MacroStepSuggestion {
-        MacroStepSuggestion(device: device, command: command, delayMs: Int32(delayMs), isToggle: isToggle)
-    }
-}
-
-/// Lists the commands of the scene's devices, grouped by device, and reports the one picked.
-private struct CommandPicker: View {
-    let devices: [Device]
-    let onPick: (Device, Command) -> Void
-
-    var body: some View {
-        List {
-            ForEach(devices.filter { $0.commands?.contains { $0.id != nil } == true }, id: \.self) { device in
-                Section(device.name) {
-                    ForEach((device.commands ?? []).filter { $0.id != nil }, id: \.self) { command in
-                        Button { onPick(device, command) } label: {
-                            Label { Text(command.name) } icon: { CommandButtonIcon(button: command.button) }
-                        }
-                        .foregroundStyle(.primary)
-                    }
-                }
-            }
-        }
-        .navigationTitle("Add Command")
     }
 }
