@@ -15,6 +15,8 @@ struct SceneSetupAssistant: View {
     @State private var startSteps: [MacroStep] = []
     @State private var loaded = false
     @State private var saving = false
+    @State private var devices: [Device] = []
+    @State private var addingCommand = false
     @FocusState private var focusedStep: UUID?
 
     init(scene: SharedLogic.Scene, onClose: @escaping () -> Void) {
@@ -27,7 +29,7 @@ struct SceneSetupAssistant: View {
         guard !loaded else { return }
         let ids = Set((scene.deviceIds ?? []).map(\.int32Value) + (scene.devices ?? []).compactMap { $0.id?.int32Value })
         do {
-            let devices = try await session.loadDevices().filter { device in device.id.map { ids.contains($0.int32Value) } ?? false }
+            devices = try await session.loadDevices().filter { device in device.id.map { ids.contains($0.int32Value) } ?? false }
             startSteps = MacroSuggestionsKt.suggestStartMacro(devices: devices).map(MacroStep.init)
         } catch {
             if !Task.isCancelled {
@@ -59,6 +61,10 @@ struct SceneSetupAssistant: View {
         }
     }
 
+    private func setInput(_ command: Command?, of device: Device) {
+        startSteps = MacroSuggestionsKt.withInput(startSteps.map(\.suggestion), device: device, command: command).map(MacroStep.init)
+    }
+
     var body: some View {
         List {
             switch step {
@@ -67,6 +73,7 @@ struct SceneSetupAssistant: View {
                     "This macro runs every time the scene is started. It usually turns on the devices and switches their inputs.",
                     steps: $startSteps,
                     showsSteps: loaded,
+                    editable: true,
                     onNext: saveStartMacro
                 )
             case .stopMacro:
@@ -74,6 +81,7 @@ struct SceneSetupAssistant: View {
                     "This macro runs every time the scene is stopped. It usually turns the devices off again.",
                     steps: .constant([]),
                     showsSteps: true,
+                    editable: false,
                     onNext: { step = step.next }
                 )
             case .done:
@@ -86,6 +94,21 @@ struct SceneSetupAssistant: View {
             }
         }
         .environment(\.editMode, .constant(.active))
+        .scrollDismissesKeyboard(.immediately)
+        .sheet(isPresented: $addingCommand) {
+            NavigationStack {
+                CommandPicker(devices: devices) { device, command in
+                    startSteps.append(MacroStep(MacroSuggestionsKt.suggestStep(device: device, command: command)))
+                    addingCommand = false
+                }
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Cancel") { addingCommand = false }
+                    }
+                }
+            }
+            .environment(\.editMode, .constant(.inactive))
+        }
         .navigationTitle(scene.name ?? "Scene")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
@@ -120,6 +143,7 @@ struct SceneSetupAssistant: View {
         _ description: String,
         steps: Binding<[MacroStep]>,
         showsSteps: Bool,
+        editable: Bool,
         onNext: @escaping () -> Void
     ) -> some View {
         Section {
@@ -162,6 +186,34 @@ struct SceneSetupAssistant: View {
                 Text("Some devices only have a power toggle, which switches them off if they are already on.")
             }
         }
+        if editable {
+            Section {
+                Button { addingCommand = true } label: {
+                    Label("Add command", systemImage: "plus")
+                }
+            }
+            let inputDevices = MacroSuggestionsKt.withInputChoice(devices)
+            if !inputDevices.isEmpty {
+                Section {
+                    ForEach(inputDevices, id: \.self) { device in
+                        let steps = startSteps.map(\.suggestion)
+                        Menu {
+                            Button("None") { setInput(nil, of: device) }
+                            ForEach(device.inputCommands(), id: \.self) { command in
+                                Button(command.name) { setInput(command, of: device) }
+                            }
+                        } label: {
+                            LabeledContent(device.name, value: MacroSuggestionsKt.inputOf(steps, device: device)?.name ?? "None")
+                        }
+                        .foregroundStyle(.primary)
+                    }
+                } header: {
+                    Text("Inputs")
+                } footer: {
+                    Text("These devices have several inputs. Choose the one this macro should switch to.")
+                }
+            }
+        }
         Section {
             Button(action: onNext) {
                 if saving {
@@ -197,5 +249,27 @@ private struct MacroStep: Identifiable {
 
     var suggestion: MacroStepSuggestion {
         MacroStepSuggestion(device: device, command: command, delayMs: Int32(delayMs), isToggle: isToggle)
+    }
+}
+
+/// Lists the commands of the scene's devices, grouped by device, and reports the one picked.
+private struct CommandPicker: View {
+    let devices: [Device]
+    let onPick: (Device, Command) -> Void
+
+    var body: some View {
+        List {
+            ForEach(devices.filter { $0.commands?.contains { $0.id != nil } == true }, id: \.self) { device in
+                Section(device.name) {
+                    ForEach((device.commands ?? []).filter { $0.id != nil }, id: \.self) { command in
+                        Button { onPick(device, command) } label: {
+                            Label { Text(command.name) } icon: { CommandButtonIcon(button: command.button) }
+                        }
+                        .foregroundStyle(.primary)
+                    }
+                }
+            }
+        }
+        .navigationTitle("Add Command")
     }
 }

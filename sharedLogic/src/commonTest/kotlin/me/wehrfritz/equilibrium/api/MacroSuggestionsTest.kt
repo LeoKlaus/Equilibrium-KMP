@@ -86,8 +86,55 @@ class MacroSuggestionsTest {
             Scene(
                 id = 3, name = "Movie", imageId = 7, symbol = "tv", bluetoothAddress = "AA", keymap = "km",
                 deviceIds = listOf(tv.id!!), startMacroId = 5, stopMacroId = 9,
+                macroIds = emptyList(),
             ),
             update,
         )
+    }
+
+    @Test
+    fun devicesWithSeveralInputsNeedAChoice() {
+        val tv = device("TV", input("HDMI 1"), input("HDMI 2"))
+        val box = device("Box", input("Only"))
+
+        assertEquals(listOf(tv), listOf(tv, box).withInputChoice())
+    }
+
+    @Test
+    fun choosingAnInputAddsReplacesAndRemovesItsStep() {
+        val hdmi1 = input("HDMI 1")
+        val hdmi2 = input("HDMI 2")
+        val tv = device("TV", power(RemoteButton.POWER_ON), hdmi1, hdmi2)
+        val steps = suggestStartMacro(listOf(tv))
+
+        val added = steps.withInput(tv, hdmi1)
+        assertEquals(hdmi1, added.inputOf(tv))
+        assertEquals(INPUT_DELAY_MS, added.last().delayMs)
+
+        val replaced = added.withInput(tv, hdmi2).also { assertEquals(2, it.size) }
+        assertEquals(hdmi2, replaced.inputOf(tv))
+
+        assertNull(replaced.withInput(tv, null).inputOf(tv))
+        assertEquals(1, replaced.withInput(tv, null).size)
+    }
+
+    @Test
+    fun replacingAnInputKeepsItsDelay() {
+        val hdmi1 = input("HDMI 1")
+        val hdmi2 = input("HDMI 2")
+        val tv = device("TV", hdmi1, hdmi2)
+        val steps = listOf(suggestStep(tv, hdmi1).copy(delayMs = 2500))
+
+        assertEquals(2500, steps.withInput(tv, hdmi2).single().delayMs)
+    }
+
+    @Test
+    fun newStepsWaitLongerAfterPower() {
+        val tv = device("TV", power(RemoteButton.POWER_TOGGLE))
+
+        val step = suggestStep(tv, tv.commands!!.single())
+
+        assertEquals(POWER_DELAY_MS, step.delayMs)
+        assertTrue(step.isToggle)
     }
 }

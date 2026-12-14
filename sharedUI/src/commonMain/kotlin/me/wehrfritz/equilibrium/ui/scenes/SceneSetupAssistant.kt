@@ -13,9 +13,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.CircularProgressIndicator
@@ -28,6 +30,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -44,6 +47,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
+import me.wehrfritz.equilibrium.api.Command
+import me.wehrfritz.equilibrium.api.Device
 import me.wehrfritz.equilibrium.api.MacroStepSuggestion
 import me.wehrfritz.equilibrium.api.Scene
 import me.wehrfritz.equilibrium.api.SceneSetupStep
@@ -51,11 +56,18 @@ import me.wehrfritz.equilibrium.api.next
 import me.wehrfritz.equilibrium.api.previous
 import me.wehrfritz.equilibrium.api.progress
 import me.wehrfritz.equilibrium.api.forUpdate
+import me.wehrfritz.equilibrium.api.inputCommands
+import me.wehrfritz.equilibrium.api.inputOf
+import me.wehrfritz.equilibrium.api.suggestStep
+import me.wehrfritz.equilibrium.api.withInput
+import me.wehrfritz.equilibrium.api.withInputChoice
 import me.wehrfritz.equilibrium.api.suggestStartMacro
 import me.wehrfritz.equilibrium.api.toMacro
 import me.wehrfritz.equilibrium.ui.LocalEquilibriumSession
 import me.wehrfritz.equilibrium.ui.components.CommandButtonIcon
+import me.wehrfritz.equilibrium.ui.components.OptionRow
 import me.wehrfritz.equilibrium.ui.components.SectionLabel
+import me.wehrfritz.equilibrium.ui.components.ValueRow
 
 /**
  * Walks through setting up a new scene after its details are saved: start macro, stop macro, then done.
@@ -71,11 +83,13 @@ fun SceneSetupAssistant(initial: Scene, onDone: () -> Unit, onError: (String) ->
     val startSteps: SnapshotStateList<MacroStepSuggestion> = remember { mutableStateListOf() }
     var step by remember { mutableStateOf(SceneSetupStep.first) }
     var loaded by remember { mutableStateOf(false) }
+    var sceneDevices by remember { mutableStateOf<List<Device>>(emptyList()) }
 
     LaunchedEffect(initial) {
         try {
             val ids = (initial.deviceIds.orEmpty() + initial.devices.orEmpty().mapNotNull { it.id }).toSet()
-            startSteps.addAll(suggestStartMacro(session.loadDevices().filter { it.id in ids }))
+            sceneDevices = session.loadDevices().filter { it.id in ids }
+            startSteps.addAll(suggestStartMacro(sceneDevices))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -134,6 +148,8 @@ fun SceneSetupAssistant(initial: Scene, onDone: () -> Unit, onError: (String) ->
                         "Start macro",
                         "This macro runs every time the scene is started. It usually turns on the devices and switches their inputs.",
                         steps = if (loaded) startSteps else null,
+                        devices = sceneDevices,
+                        editable = true,
                         saving = saving,
                         onNext = { saveMacro(startSteps, "Start") { scene, id -> scene.forUpdate(startMacroId = id) } },
                         onSkip = { step = step.next },
@@ -142,6 +158,8 @@ fun SceneSetupAssistant(initial: Scene, onDone: () -> Unit, onError: (String) ->
                         "Stop macro",
                         "This macro runs every time the scene is stopped. It usually turns the devices off again.",
                         steps = mutableListOf(),
+                        devices = sceneDevices,
+                        editable = false,
                         saving = false,
                         onNext = { step = step.next },
                         onSkip = { step = step.next },
@@ -161,6 +179,8 @@ private fun MacroStep(
     title: String,
     description: String,
     steps: MutableList<MacroStepSuggestion>?,
+    devices: List<Device>,
+    editable: Boolean,
     saving: Boolean,
     onNext: () -> Unit,
     onSkip: () -> Unit,
@@ -221,6 +241,79 @@ private fun MacroStep(
             }
         }
     }
+    var adding by remember { mutableStateOf(false) }
+    var choosingInputOf by remember { mutableStateOf<Device?>(null) }
+
+    if (steps != null && editable) {
+        TextButton(onClick = { adding = true }) {
+            Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.padding(end = 8.dp).size(18.dp))
+            Text("Add command")
+        }
+        val inputDevices = devices.withInputChoice()
+        if (inputDevices.isNotEmpty()) {
+            SectionLabel("Inputs")
+            inputDevices.forEach { device ->
+                ValueRow(device.name, steps.inputOf(device)?.name ?: "None") { choosingInputOf = device }
+                HorizontalDivider()
+            }
+            Text(
+                "These devices have several inputs. Choose the one this macro should switch to.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+
+    if (adding && steps != null) {
+        AlertDialog(
+            onDismissRequest = { adding = false },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { adding = false }) { Text("Cancel") } },
+            title = { Text("Add command") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    val withCommands = devices.filter { device -> device.commands.orEmpty().any { it.id != null } }
+                    if (withCommands.isEmpty()) Text("The scene's devices have no commands yet.")
+                    withCommands.forEach { device ->
+                        SectionLabel(device.name)
+                        device.commands.orEmpty().filter { it.id != null }.forEach { command ->
+                            OptionRow(command.name, selected = false) {
+                                steps.add(suggestStep(device, command))
+                                adding = false
+                            }
+                        }
+                    }
+                }
+            },
+        )
+    }
+
+    choosingInputOf?.let { device ->
+        AlertDialog(
+            onDismissRequest = { choosingInputOf = null },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { choosingInputOf = null }) { Text("Cancel") } },
+            title = { Text("${device.name} input") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    val current = steps?.inputOf(device)
+                    fun choose(command: Command?) {
+                        if (steps != null) {
+                            val updated = steps.withInput(device, command)
+                            steps.clear()
+                            steps.addAll(updated)
+                        }
+                        choosingInputOf = null
+                    }
+                    OptionRow("None", current == null) { choose(null) }
+                    device.inputCommands().forEach { command ->
+                        OptionRow(command.name, command.id == current?.id) { choose(command) }
+                    }
+                }
+            },
+        )
+    }
+
     Button(onClick = onNext, enabled = !saving, modifier = Modifier.fillMaxWidth()) {
         if (saving) {
             CircularProgressIndicator(Modifier.padding(end = 8.dp).size(18.dp), strokeWidth = 2.dp)

@@ -23,7 +23,7 @@ fun suggestStartMacro(devices: List<Device>): List<MacroStepSuggestion> {
         (on ?: toggle)?.let { MacroStepSuggestion(device, it, POWER_DELAY_MS, isToggle = on == null) }
     }
     val inputs = devices.mapNotNull { device ->
-        device.commandsIn(CommandGroupType.INPUT).filter { it.id != null }.singleOrNull()
+        device.inputCommands().singleOrNull()
             ?.let { MacroStepSuggestion(device, it, INPUT_DELAY_MS) }
     }
     return power + inputs
@@ -31,6 +31,36 @@ fun suggestStartMacro(devices: List<Device>): List<MacroStepSuggestion> {
 
 private fun Device.recordedCommand(button: RemoteButton): Command? =
     commands.orEmpty().firstOrNull { it.button == button && it.id != null }
+
+/** A step for [command] of [device] with the usual wait for its kind: devices need longer to power on than to switch input. */
+fun suggestStep(device: Device, command: Command): MacroStepSuggestion = MacroStepSuggestion(
+    device = device,
+    command = command,
+    delayMs = if (command.commandGroup == CommandGroupType.POWER) POWER_DELAY_MS else INPUT_DELAY_MS,
+    isToggle = command.button == RemoteButton.POWER_TOGGLE,
+)
+
+/** The commands of [device] that select an input. */
+fun Device.inputCommands(): List<Command> = commandsIn(CommandGroupType.INPUT).filter { it.id != null }
+
+/** The devices with several input commands, where [suggestStartMacro] leaves the choice to the user. */
+fun List<Device>.withInputChoice(): List<Device> = filter { it.inputCommands().size > 1 }
+
+/** The input command these steps select on [device], if any. */
+fun List<MacroStepSuggestion>.inputOf(device: Device): Command? =
+    firstOrNull { it.device.id == device.id && it.command.commandGroup == CommandGroupType.INPUT }?.command
+
+/** These steps with [device]'s input step replaced by [command], added at the end if there was none, or removed if [command] is null. */
+fun List<MacroStepSuggestion>.withInput(device: Device, command: Command?): List<MacroStepSuggestion> {
+    val index = indexOfFirst { it.device.id == device.id && it.command.commandGroup == CommandGroupType.INPUT }
+    val step = command?.let { suggestStep(device, it) }
+    return when {
+        index >= 0 && step != null -> toMutableList().also { it[index] = step.copy(delayMs = this[index].delayMs) }
+        index >= 0 -> filterIndexed { i, _ -> i != index }
+        step != null -> this + step
+        else -> this
+    }
+}
 
 /** The macro these steps make up, or null if there are none (the hub needs at least one command). The last step's delay is dropped, as nothing follows it. */
 fun List<MacroStepSuggestion>.toMacro(name: String): Macro? {
@@ -56,4 +86,5 @@ fun Scene.forUpdate(
     deviceIds = deviceIds ?: devices.orEmpty().mapNotNull { it.id },
     startMacroId = startMacroId,
     stopMacroId = stopMacroId,
+    macroIds = emptyList(), // hub rejects null and appends listed macros
 )
