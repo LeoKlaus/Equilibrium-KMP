@@ -7,6 +7,12 @@ struct StopSceneIntent: AppIntent {
     @Parameter(title: "Hub")
     var hub: HubEntity
 
+    init() {}
+
+    init(hub: HubEntity) {
+        self.hub = hub
+    }
+
     static var parameterSummary: some ParameterSummary {
         Summary("Stop the current scene on \(\.$hub)")
     }

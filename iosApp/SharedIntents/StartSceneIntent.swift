@@ -10,6 +10,13 @@ struct StartSceneIntent: AppIntent {
     @Parameter(title: "Scene")
     var scene: SceneEntity
 
+    init() {}
+
+    init(hub: HubEntity, scene: SceneEntity) {
+        self.hub = hub
+        self.scene = scene
+    }
+
     static var parameterSummary: some ParameterSummary {
         Summary("Start \(\.$scene) on \(\.$hub)")
     }

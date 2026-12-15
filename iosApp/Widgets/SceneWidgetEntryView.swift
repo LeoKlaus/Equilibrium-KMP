@@ -1,0 +1,223 @@
+import AppIntents
+import SharedLogic
+import SwiftUI
+import WidgetKit
+
+struct SceneWidgetEntryView: View {
+    @Environment(\.widgetFamily) var widgetFamily
+
+    var entry: StatusTimelineEntry
+
+    var body: some View {
+        VStack {
+            if let error = entry.error {
+                Text(error).minimumScaleFactor(0.75)
+            } else if let hub = entry.hub {
+                content(hub: hub)
+            }
+            Spacer()
+            refreshTime
+        }
+    }
+
+    @ViewBuilder
+    private func content(hub: HubEntity) -> some View {
+        if entry.showControls, let currentScene = entry.status?.currentScene {
+            controls(for: currentScene, hub: hub)
+        } else if widgetFamily == .accessoryRectangular {
+            HStack {
+                ForEach(entry.scenes.prefix(2), id: \.id) { scene in
+                    Button(intent: StartSceneIntent(hub: hub, scene: scene)) {
+                        Text(String(scene.name.first ?? "U"))
+                            .font(.title3)
+                            .padding(5)
+                            .background { Circle().fill(.thickMaterial) }
+                            .widgetAccentable()
+                    }
+                    .buttonStyle(.plain)
+                    .frame(maxHeight: 60)
+                }
+            }
+        } else {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 95))]) {
+                ForEach(entry.scenes, id: \.id) { scene in
+                    Button(intent: StartSceneIntent(hub: hub, scene: scene)) {
+                        SmallGridItem(scene: scene)
+                    }
+                    .buttonStyle(.plain)
+                    .frame(maxHeight: 60)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func controls(for scene: SharedLogic.Scene, hub: HubEntity) -> some View {
+        let devices = scene.devices ?? []
+        if widgetFamily == .accessoryRectangular {
+            HStack {
+                VolumeControlGroup(devices: devices, hub: hub)
+                    .widgetAccentable()
+            }
+        } else {
+            HStack {
+                Button(intent: StopSceneIntent(hub: hub)) {
+                    Image(systemName: "power")
+                        .foregroundStyle(Color.red)
+                        .padding(5)
+                        .background { Circle().fill(.gray.opacity(0.1)) }
+                        .widgetAccentable(false)
+                    if let label = scene.name {
+                        Text(label)
+                            .foregroundStyle(.secondary)
+                            .font(.footnote)
+                            .widgetAccentable()
+                    }
+                }
+                .buttonStyle(.plain)
+                .frame(maxHeight: 30)
+                Spacer()
+            }
+            VStack {
+                HStack {
+                    VolumeControlGroup(devices: devices, hub: hub)
+                        .widgetAccentable()
+                }
+                TransportControlGroup(devices: devices, hub: hub)
+                    .widgetAccentable()
+            }
+            Spacer()
+        }
+    }
+
+    private var refreshTime: some View {
+        HStack {
+            Spacer()
+            Button(intent: ReloadAllWidgetsIntent()) {
+                Label {
+                    Text(entry.date, style: .time)
+                } icon: {
+                    Image(systemName: "arrow.clockwise")
+                }
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+            }
+            .buttonStyle(.plain)
+        }
+    }
+}
+
+private struct CommandButton: View {
+    let hub: HubEntity
+    let command: Command
+
+    var body: some View {
+        if let entity = CommandEntity(command) {
+            Button(intent: SendCommandIntent(hub: hub, command: entity)) {
+                Image(systemName: SlotSymbols.shared.find(key: command.button.symbolKey)?.sfSymbol ?? "circle")
+            }
+            .buttonStyle(.plain)
+            .frame(width: 30, height: 30)
+        }
+    }
+}
+
+private extension Array where Element == Device {
+    func command(_ button: RemoteButton, on device: Device?) -> Command? {
+        device?.commands?.first { $0.button == button }
+    }
+}
+
+private func firstDevice(_ devices: [Device], _ types: [DeviceType]) -> Device? {
+    for type in types {
+        if let device = devices.first(where: { $0.type == type }) { return device }
+    }
+    return nil
+}
+
+private struct TransportControlGroup: View {
+    @Environment(\.widgetFamily) var widgetFamily
+
+    let devices: [Device]
+    let hub: HubEntity
+
+    private var isWide: Bool {
+        widgetFamily == .systemMedium || widgetFamily == .systemLarge || widgetFamily == .systemExtraLarge
+    }
+
+    private var controller: Device? { firstDevice(devices, [.player, .display, .other]) }
+
+    private func button(_ button: RemoteButton) -> some View {
+        Group {
+            if let command = devices.command(button, on: controller) {
+                CommandButton(hub: hub, command: command)
+            }
+        }
+    }
+
+    var body: some View {
+        HStack {
+            if isWide {
+                Spacer()
+                button(.stop)
+                Spacer()
+                button(.rewind)
+            }
+            Spacer()
+            button(.play)
+            Spacer()
+            button(.pause)
+            Spacer()
+            if isWide {
+                button(.fastForward)
+                Spacer()
+            }
+        }
+        .foregroundStyle(.secondary)
+    }
+}
+
+private struct VolumeControlGroup: View {
+    @Environment(\.widgetFamily) var widgetFamily
+
+    let devices: [Device]
+    let hub: HubEntity
+
+    private var isWide: Bool {
+        widgetFamily == .systemMedium || widgetFamily == .systemLarge || widgetFamily == .systemExtraLarge
+    }
+
+    private var audioController: Device? { firstDevice(devices, [.amplifier, .player, .display, .other]) }
+    private var channelController: Device? { firstDevice(devices, [.player, .display, .other]) }
+
+    private func button(_ button: RemoteButton, on device: Device?) -> some View {
+        Group {
+            if let command = devices.command(button, on: device) {
+                CommandButton(hub: hub, command: command)
+            }
+        }
+    }
+
+    var body: some View {
+        HStack {
+            Spacer()
+            button(.mute, on: audioController)
+            Spacer()
+            button(.volumeDown, on: audioController)
+            Spacer()
+            button(.volumeUp, on: audioController)
+            Spacer()
+            if isWide,
+               devices.command(.channelUp, on: channelController) != nil,
+               devices.command(.channelDown, on: channelController) != nil {
+                button(.channelUp, on: channelController)
+                Spacer()
+                button(.channelDown, on: channelController)
+                    .offset(y: 8)
+                Spacer()
+            }
+        }
+        .foregroundStyle(.secondary)
+        .padding(.bottom, 8)
+    }
+}

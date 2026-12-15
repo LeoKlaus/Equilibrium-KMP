@@ -36,7 +36,7 @@ struct HubEntity: AppEntity {
 struct HubQuery: EntityQuery {
     // A fresh repository per call reads what the app last saved to the shared group.
     private func hubs() -> (all: [DiscoveredService], current: DiscoveredService?) {
-        let repository = HubRepository(store: AppleKeyValueStore(suiteName: iOSApp.appGroup))
+        let repository = HubRepository(store: AppleKeyValueStore(suiteName: AppGroup.identifier))
         return (repository.hubs.value, repository.currentHub.value)
     }
 

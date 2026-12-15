@@ -8,10 +8,12 @@
 
 /* Begin PBXBuildFile section */
 		4A6CB03930CD759D00A7A1C4 /* EasyErrorHandling in Frameworks */ = {isa = PBXBuildFile; productRef = 4A6CB03830CD759D00A7A1C4 /* EasyErrorHandling */; };
+		E5A100000000000000000010 /* EquilibriumWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = E5A100000000000000000002 /* EquilibriumWidgets.appex */; platformFilters = (ios, ); settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		6D94D95C647CB07BD3272596 /* Equilibrium.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Equilibrium.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		E5A100000000000000000002 /* EquilibriumWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = EquilibriumWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -21,6 +23,13 @@
 				Info.plist,
 			);
 			target = 846F0D95B694EC0D4ACD75A8 /* iosApp */;
+		};
+		E5A100000000000000000009 /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = E5A100000000000000000001 /* EquilibriumWidgets */;
 		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
@@ -46,6 +55,27 @@
 			path = iosApp;
 			sourceTree = "<group>";
 		};
+		E5A100000000000000000007 /* Widgets */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				E5A100000000000000000009 /* PBXFileSystemSynchronizedBuildFileExceptionSet */,
+			);
+			explicitFileTypes = {
+			};
+			explicitFolders = (
+			);
+			path = Widgets;
+			sourceTree = "<group>";
+		};
+		E5A100000000000000000008 /* SharedIntents */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			explicitFileTypes = {
+			};
+			explicitFolders = (
+			);
+			path = SharedIntents;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -57,6 +87,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		E5A100000000000000000004 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -64,6 +101,7 @@
 			isa = PBXGroup;
 			children = (
 				6D94D95C647CB07BD3272596 /* Equilibrium.app */,
+				E5A100000000000000000002 /* EquilibriumWidgets.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -73,6 +111,8 @@
 			children = (
 				298ECA935B2D9EA54CA59597 /* Configuration */,
 				D840C42F317025D53A4B5785 /* iosApp */,
+				E5A100000000000000000008 /* SharedIntents */,
+				E5A100000000000000000007 /* Widgets */,
 				63BB24CE202DF85D6B29C1D7 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -88,13 +128,16 @@
 				2D5A39E56B11A7C3C14462D0 /* Sources */,
 				B9EE1FC994A78BE392D5DBDD /* Frameworks */,
 				D4C04CD3658A08AD782C7B2E /* Resources */,
+				E5A10000000000000000000F /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				E5A10000000000000000000E /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				D840C42F317025D53A4B5785 /* iosApp */,
+				E5A100000000000000000008 /* SharedIntents */,
 			);
 			name = iosApp;
 			packageProductDependencies = (
@@ -103,6 +146,30 @@
 			productName = iosApp;
 			productReference = 6D94D95C647CB07BD3272596 /* Equilibrium.app */;
 			productType = "com.apple.product-type.application";
+		};
+		E5A100000000000000000001 /* EquilibriumWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E5A10000000000000000000A /* Build configuration list for PBXNativeTarget "EquilibriumWidgets" */;
+			buildPhases = (
+				E5A100000000000000000006 /* Compile Kotlin Framework */,
+				E5A100000000000000000003 /* Sources */,
+				E5A100000000000000000004 /* Frameworks */,
+				E5A100000000000000000005 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				E5A100000000000000000007 /* Widgets */,
+				E5A100000000000000000008 /* SharedIntents */,
+			);
+			name = EquilibriumWidgets;
+			packageProductDependencies = (
+			);
+			productName = EquilibriumWidgets;
+			productReference = E5A100000000000000000002 /* EquilibriumWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -115,6 +182,9 @@
 				LastUpgradeCheck = 2700;
 				TargetAttributes = {
 					846F0D95B694EC0D4ACD75A8 = {
+						CreatedOnToolsVersion = 16.2;
+					};
+					E5A100000000000000000001 = {
 						CreatedOnToolsVersion = 16.2;
 					};
 				};
@@ -137,6 +207,7 @@
 			projectRoot = "";
 			targets = (
 				846F0D95B694EC0D4ACD75A8 /* iosApp */,
+				E5A100000000000000000001 /* EquilibriumWidgets */,
 			);
 		};
 /* End PBXProject section */
@@ -149,10 +220,81 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		E5A100000000000000000005 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		E5A10000000000000000000F /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				E5A100000000000000000010 /* EquilibriumWidgets.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXContainerItemProxy section */
+		E5A10000000000000000000D /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 0A00B63059B479F913841B8C /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = E5A100000000000000000001;
+			remoteInfo = EquilibriumWidgets;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXSourcesBuildPhase section */
+		E5A100000000000000000003 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		E5A10000000000000000000E /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			platformFilters = (
+				ios,
+			);
+			target = E5A100000000000000000001 /* EquilibriumWidgets */;
+			targetProxy = E5A10000000000000000000D /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin PBXShellScriptBuildPhase section */
 		EF1E4EBC275734953244E7B1 /* Compile Kotlin Framework */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Compile Kotlin Framework";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "if [ \"YES\" = \"$OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED\" ]; then\n  echo \"Skipping Gradle build task invocation due to OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED environment variable set to \\\"YES\\\"\"\n  exit 0\nfi\ncd \"$SRCROOT/..\"\n./gradlew :sharedLogic:embedAndSignAppleFrameworkForXcode\n";
+		};
+		E5A100000000000000000006 /* Compile Kotlin Framework */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;
 			buildActionMask = 2147483647;
@@ -393,6 +535,62 @@
 			};
 			name = Release;
 		};
+		E5A10000000000000000000B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Widgets/Widgets.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Widgets/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Equilibrium Widgets";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.6;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "me.wehrfritz.equilibrium.Equilibrium.Widgets$(TEAM_ID)";
+				PRODUCT_NAME = EquilibriumWidgets;
+				REGISTER_APP_GROUPS = YES;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		E5A10000000000000000000C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Widgets/Widgets.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Widgets/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Equilibrium Widgets";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.6;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "me.wehrfritz.equilibrium.Equilibrium.Widgets$(TEAM_ID)";
+				PRODUCT_NAME = EquilibriumWidgets;
+				REGISTER_APP_GROUPS = YES;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -410,6 +608,15 @@
 			buildConfigurations = (
 				1DFB54A4856B7085CD313342 /* Debug */,
 				690A97B99FCE21FDB391DBF9 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		E5A10000000000000000000A /* Build configuration list for PBXNativeTarget "EquilibriumWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E5A10000000000000000000B /* Debug */,
+				E5A10000000000000000000C /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

@@ -29,8 +29,11 @@ struct SceneQuery: EntityQuery {
     @IntentParameterDependency<StartSceneIntent>(\.$hub)
     var startSceneIntent
 
+    @IntentParameterDependency<SelectScenesIntent>(\.$hub)
+    var selectScenesIntent
+
     private func scenes() async throws -> [SceneEntity] {
-        guard let hub = startSceneIntent?.hub else { throw IntentFailure.noHubSelected }
+        guard let hub = startSceneIntent?.hub ?? selectScenesIntent?.hub else { throw IntentFailure.noHubSelected }
         return try await hub.withApi { try await $0.scenes() }.compactMap(SceneEntity.init)
     }
 

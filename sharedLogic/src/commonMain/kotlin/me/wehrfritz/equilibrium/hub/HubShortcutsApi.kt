@@ -6,6 +6,7 @@ import me.wehrfritz.equilibrium.api.Command
 import me.wehrfritz.equilibrium.api.Device
 import me.wehrfritz.equilibrium.api.EquilibriumApiHandler
 import me.wehrfritz.equilibrium.api.Scene
+import me.wehrfritz.equilibrium.api.StatusReport
 
 /**
  * A short-lived client for one specific hub, for platform shortcut integrations (App Intents, Android shortcuts)
@@ -17,6 +18,10 @@ class HubShortcutsApi internal constructor(private val api: EquilibriumApiHandle
 
     @Throws(CancellationException::class, Exception::class)
     suspend fun scenes(): List<Scene> = api.getAs(ApiEndpoint.Scenes)
+
+    /** The running scene and device states. */
+    @Throws(CancellationException::class, Exception::class)
+    suspend fun status(): StatusReport = api.getAs(ApiEndpoint.SystemStatus)
 
     @Throws(CancellationException::class, Exception::class)
     suspend fun devices(): List<Device> = api.getAs(ApiEndpoint.Devices)

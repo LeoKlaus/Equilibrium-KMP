@@ -10,6 +10,13 @@ struct SendCommandIntent: AppIntent {
     @Parameter(title: "Command")
     var command: CommandEntity
 
+    init() {}
+
+    init(hub: HubEntity, command: CommandEntity) {
+        self.hub = hub
+        self.command = command
+    }
+
     static var parameterSummary: some ParameterSummary {
         Summary("Send \(\.$command) via \(\.$hub)")
     }
