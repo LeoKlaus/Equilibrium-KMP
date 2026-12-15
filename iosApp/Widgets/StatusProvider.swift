@@ -21,17 +21,22 @@ struct StatusProvider: AppIntentTimelineProvider {
         "Couldn't get hub, make sure to select a hub in the widget configuration (long press widget)."
 
     func placeholder(in context: Context) -> StatusTimelineEntry {
-        StatusTimelineEntry(
-            date: .now,
-            hub: nil,
-            scenes: [],
-            showControls: true,
-            status: nil,
-            error: "Equilibrium"
-        )
+        Mock.idle
     }
 
     func snapshot(for configuration: SelectScenesIntent, in context: Context) async -> StatusTimelineEntry {
+        // The gallery and the configuration screen show the chosen scenes, or samples, without waiting on the hub.
+        if context.isPreview {
+            return StatusTimelineEntry(
+                date: .now,
+                hub: configuration.hub ?? Mock.hub,
+                scenes: configuration.scenes.isEmpty ? Mock.scenes : configuration.scenes,
+                showControls: configuration.showControls,
+                status: StatusReport(currentScene: nil, sceneStatus: nil, devices: nil),
+                error: nil,
+                icons: await previewIcons(for: configuration)
+            )
+        }
         guard let hub = configuration.hub else {
             return entry(configuration, hub: nil, status: nil, error: Self.noHubMessage)
         }
@@ -66,6 +71,23 @@ struct StatusProvider: AppIntentTimelineProvider {
             error: error,
             icons: icons
         )
+    }
+
+    /// Images of the configured scenes, skipped if the hub doesn't answer quickly.
+    private func previewIcons(for configuration: SelectScenesIntent) async -> [String: Data] {
+        guard let hub = configuration.hub, !configuration.scenes.isEmpty else { return [:] }
+        return await withTaskGroup(of: [String: Data]?.self) { group in
+            group.addTask {
+                try? await hub.withApi { await Self.icons(for: configuration.scenes, using: $0) }
+            }
+            group.addTask {
+                try? await Task.sleep(for: .seconds(3))
+                return nil
+            }
+            let first = await group.next() ?? nil
+            group.cancelAll()
+            return first ?? [:]
+        }
     }
 
     /// Scene images by scene id, shrunk to fit a widget. Scenes whose image can't be loaded fall back to a symbol.

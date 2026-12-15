@@ -8,6 +8,18 @@ struct SceneWidgetEntryView: View {
 
     var entry: StatusTimelineEntry
 
+    /// Matches the limits in `SelectScenesIntent`, which only apply to scenes picked in the configuration.
+    private var scenes: [SceneEntity] {
+        let limit = switch widgetFamily {
+        case .systemSmall, .accessoryRectangular: 2
+        case .systemMedium: 6
+        case .systemLarge: 12
+        case .systemExtraLarge: 24
+        default: 1
+        }
+        return Array(entry.scenes.prefix(limit))
+    }
+
     var body: some View {
         VStack {
             if let error = entry.error {
@@ -26,7 +38,7 @@ struct SceneWidgetEntryView: View {
             controls(for: currentScene, hub: hub)
         } else if widgetFamily == .accessoryRectangular {
             HStack {
-                ForEach(entry.scenes.prefix(2), id: \.id) { scene in
+                ForEach(scenes, id: \.id) { scene in
                     Button(intent: StartSceneIntent(hub: hub, scene: scene)) {
                         SceneIcon(scene: scene, imageData: entry.icons[scene.id])
                             .frame(width: 36, height: 36)
@@ -38,12 +50,12 @@ struct SceneWidgetEntryView: View {
             }
         } else {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 110))]) {
-                ForEach(entry.scenes, id: \.id) { scene in
+                ForEach(scenes, id: \.id) { scene in
                     Button(intent: StartSceneIntent(hub: hub, scene: scene)) {
                         SmallGridItem(scene: scene, imageData: entry.icons[scene.id])
                     }
                     .buttonStyle(.plain)
-                    .frame(maxHeight: 60)
+                    .frame(maxHeight: 55)
                 }
             }
         }
