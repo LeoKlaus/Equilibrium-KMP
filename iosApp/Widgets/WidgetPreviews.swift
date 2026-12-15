@@ -6,6 +6,7 @@ import WidgetKit
 } timeline: {
     Mock.idle
     Mock.active
+    Mock.unconfigured
     Mock.failed
 }
 
@@ -14,6 +15,7 @@ import WidgetKit
 } timeline: {
     Mock.idle
     Mock.active
+    Mock.unconfigured
     Mock.failed
 }
 
@@ -22,6 +24,7 @@ import WidgetKit
 } timeline: {
     Mock.idle
     Mock.active
+    Mock.unconfigured
     Mock.failed
 }
 
@@ -30,6 +33,7 @@ import WidgetKit
 } timeline: {
     Mock.idle
     Mock.active
+    Mock.unconfigured
     Mock.failed
 }
 #endif

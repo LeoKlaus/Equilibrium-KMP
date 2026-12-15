@@ -9,6 +9,8 @@ struct StatusTimelineEntry: TimelineEntry {
     let status: StatusReport?
     let error: String?
     var icons: [String: Data] = [:]
+    /// The buttons configured for the running scene at this widget size; nil if there are none.
+    var layout: WidgetLayout?
 
     var widgetURL: URL? {
         guard let id = status?.currentScene?.id else { return nil }
@@ -44,7 +46,8 @@ struct StatusProvider: AppIntentTimelineProvider {
             let (status, icons) = try await hub.withApi { api in
                 (try await api.status(), await Self.icons(for: configuration.scenes, using: api))
             }
-            return entry(configuration, hub: hub, status: status, error: nil, icons: icons)
+            let layout = Self.layout(hub: hub, status: status, family: context.family)
+            return entry(configuration, hub: hub, status: status, error: nil, icons: icons, layout: layout)
         } catch {
             return entry(configuration, hub: nil, status: nil, error: error.localizedDescription)
         }
@@ -60,7 +63,8 @@ struct StatusProvider: AppIntentTimelineProvider {
         hub: HubEntity?,
         status: StatusReport?,
         error: String?,
-        icons: [String: Data] = [:]
+        icons: [String: Data] = [:],
+        layout: WidgetLayout? = nil
     ) -> StatusTimelineEntry {
         StatusTimelineEntry(
             date: .now,
@@ -69,8 +73,15 @@ struct StatusProvider: AppIntentTimelineProvider {
             showControls: configuration.showControls,
             status: status,
             error: error,
-            icons: icons
+            icons: icons,
+            layout: layout
         )
+    }
+
+    private static func layout(hub: HubEntity, status: StatusReport, family: WidgetFamily) -> WidgetLayout? {
+        guard let size = WidgetGrid.size(for: family), let sceneId = status.currentScene?.id?.int32Value else { return nil }
+        return WidgetLayoutStore(store: AppleKeyValueStore(suiteName: AppGroup.identifier))
+            .layout(hubId: hub.id, sceneId: sceneId, size: size)
     }
 
     /// Images of the configured scenes, skipped if the hub doesn't answer quickly.

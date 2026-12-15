@@ -94,12 +94,24 @@ struct SceneWidgetEntryView: View {
                     }
                     .frame(height: WidgetGrid.headerHeight)
                 }
-                ForEach(0..<grid.rows, id: \.self) { row in
-                    HStack(spacing: WidgetGrid.spacing) {
-                        ForEach(0..<grid.columns, id: \.self) { column in
-                            PlaceholderCell()
+                if let layout = entry.layout {
+                    ForEach(0..<grid.rows, id: \.self) { row in
+                        HStack(spacing: WidgetGrid.spacing) {
+                            ForEach(0..<grid.columns, id: \.self) { column in
+                                if let slot = layout.slotAt(x: Int32(column), y: Int32(row)) {
+                                    SlotButton(hub: hub, slot: slot)
+                                } else {
+                                    PlaceholderCell()
+                                }
+                            }
                         }
                     }
+                } else {
+                    Text("No buttons yet. Open this scene in Equilibrium and choose Edit Widget Layout to add some.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .minimumScaleFactor(0.8)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .top)
@@ -136,6 +148,31 @@ private struct PlaceholderCell: View {
         RoundedRectangle(cornerRadius: 8)
             .fill(.gray.opacity(0.15))
             .frame(width: WidgetGrid.cellSize, height: WidgetGrid.cellSize)
+    }
+}
+
+private struct SlotButton: View {
+    let hub: HubEntity
+    let slot: Slot
+
+    var body: some View {
+        if let id = slot.commandId?.intValue {
+            Button(intent: SendCommandIntent(hub: hub, command: CommandEntity(commandId: id))) {
+                if let symbol = SlotSymbols.shared.find(key: slot.symbol)?.sfSymbol {
+                    Image(systemName: symbol)
+                } else if let label = slot.label {
+                    Text(label).font(.caption2).lineLimit(1)
+                } else {
+                    Image(systemName: "circle")
+                }
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(.secondary)
+            .frame(width: WidgetGrid.cellSize, height: WidgetGrid.cellSize)
+            .background(.gray.opacity(0.15), in: RoundedRectangle(cornerRadius: 8))
+        } else {
+            PlaceholderCell()
+        }
     }
 }
 

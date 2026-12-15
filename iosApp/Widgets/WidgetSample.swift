@@ -43,13 +43,29 @@ enum Mock {
         SceneEntity(scene(3, "Listen to Music", symbol: "music"))!,
     ]
 
-    static func entry(status: StatusReport? = nil, error: String? = nil) -> StatusTimelineEntry {
-        StatusTimelineEntry(date: .now, hub: error == nil ? hub : nil, scenes: scenes, showControls: true, status: status, error: error)
+    static func entry(status: StatusReport? = nil, error: String? = nil, layout: WidgetLayout? = nil) -> StatusTimelineEntry {
+        StatusTimelineEntry(
+            date: .now, hub: error == nil ? hub : nil, scenes: scenes, showControls: true,
+            status: status, error: error, layout: layout
+        )
     }
 
+    private static func slot(_ id: Int32, _ button: RemoteButton) -> Slot {
+        Slot(commandId: KotlinInt(int: id), label: nil, iconId: nil, symbol: button.symbolKey)
+    }
+
+    /// Fits the smallest grid (2x2), so every widget size has something to show.
+    static let layout = WidgetLayout(cells: [])
+        .with(x: 0, y: 0, slot: slot(6, .mute))
+        .with(x: 1, y: 0, slot: slot(1, .play))
+        .with(x: 0, y: 1, slot: slot(7, .volumeDown))
+        .with(x: 1, y: 1, slot: slot(8, .volumeUp))
+
     static let idle = entry(status: StatusReport(currentScene: nil, sceneStatus: nil, devices: nil))
-    static let active = entry(status: StatusReport(
+    private static let activeStatus = StatusReport(
         currentScene: scene(1, "Watch Apple TV", devices: [player, amplifier]), sceneStatus: nil, devices: nil
-    ))
+    )
+    static let active = entry(status: activeStatus, layout: layout)
+    static let unconfigured = entry(status: activeStatus)
     static let failed = entry(error: "Couldn't connect to server")
 }
