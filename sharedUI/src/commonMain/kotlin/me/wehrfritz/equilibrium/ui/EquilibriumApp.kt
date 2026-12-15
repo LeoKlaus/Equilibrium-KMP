@@ -5,6 +5,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import me.wehrfritz.equilibrium.hub.DiscoveredService
 import me.wehrfritz.equilibrium.hub.HubDiscovery
 import me.wehrfritz.equilibrium.hub.HubRepository
 import me.wehrfritz.equilibrium.hub.NoOpHubDiscovery
@@ -22,10 +23,13 @@ fun EquilibriumApp(
     store: KeyValueStore,
     discovery: HubDiscovery = NoOpHubDiscovery(),
     sceneTools: List<SceneTool> = emptyList(),
+    defaultHub: DiscoveredService? = null,
 ) {
     val session = remember(store, discovery) {
+        val repository = HubRepository(store)
+        if (defaultHub != null && repository.currentHub.value == null) repository.selectHub(defaultHub)
         EquilibriumSession(
-            repository = HubRepository(store),
+            repository = repository,
             settings = AppSettings(store),
             discovery = discovery,
         )
