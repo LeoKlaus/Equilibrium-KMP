@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">Equilibrium</string>
+    <string name="widget_name">Activity Controls</string>
+    <string name="widget_description">Start scenes and control the running one.</string>
 </resources>

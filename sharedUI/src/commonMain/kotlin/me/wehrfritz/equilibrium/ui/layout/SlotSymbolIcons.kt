@@ -88,7 +88,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import me.wehrfritz.equilibrium.api.Slot
 
 /** The Material icon standing in for the catalogue symbol under [key] (its SF Symbol on Apple platforms). */
-internal fun symbolIcon(key: String): ImageVector? = when (key) {
+fun symbolIcon(key: String): ImageVector? = when (key) {
     "power" -> Icons.Filled.PowerSettingsNew
     "sleep" -> Icons.Filled.Bedtime
     "restart" -> Icons.Filled.Refresh
