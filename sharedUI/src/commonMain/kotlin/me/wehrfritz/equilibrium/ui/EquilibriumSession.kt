@@ -17,6 +17,7 @@ import me.wehrfritz.equilibrium.hub.HubRepository
 import me.wehrfritz.equilibrium.hub.NoOpHubDiscovery
 import me.wehrfritz.equilibrium.storage.AppSettings
 import me.wehrfritz.equilibrium.ui.components.PickedImage
+import me.wehrfritz.equilibrium.widget.WidgetLayoutStore
 
 /**
  * Compose-side counterpart of the SwiftUI `HubSession` facade. Owns the
@@ -28,6 +29,7 @@ class EquilibriumSession(
     val settings: AppSettings,
     val discovery: HubDiscovery = NoOpHubDiscovery(),
     val handler: HubConnectionHandler = HubConnectionHandler(repository),
+    val widgetLayouts: WidgetLayoutStore = WidgetLayoutStore(),
 ) {
     // region observable state
     val hubs get() = repository.hubs

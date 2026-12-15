@@ -10,6 +10,7 @@ import me.wehrfritz.equilibrium.hub.HubRepository
 import me.wehrfritz.equilibrium.hub.NoOpHubDiscovery
 import me.wehrfritz.equilibrium.storage.AppSettings
 import me.wehrfritz.equilibrium.storage.KeyValueStore
+import me.wehrfritz.equilibrium.widget.WidgetLayoutStore
 import me.wehrfritz.equilibrium.ui.hub.DiscoverHubsScreen
 import me.wehrfritz.equilibrium.ui.theme.EquilibriumTheme
 
@@ -26,6 +27,7 @@ fun EquilibriumApp(
         EquilibriumSession(
             repository = HubRepository(store),
             settings = AppSettings(store),
+            widgetLayouts = WidgetLayoutStore(store),
             discovery = discovery,
         )
     }

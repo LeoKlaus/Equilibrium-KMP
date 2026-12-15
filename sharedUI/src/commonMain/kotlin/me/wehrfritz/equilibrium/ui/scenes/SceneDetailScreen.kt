@@ -55,6 +55,7 @@ fun SceneDetailScreen(
     onEdit: ((Scene) -> Unit)?,
     onError: (String) -> Unit,
     allowsEditing: Boolean = true,
+    onEditWidgetLayout: ((Scene) -> Unit)? = null,
 ) {
     val session = LocalEquilibriumSession.current
     val scope = rememberCoroutineScope()
@@ -147,6 +148,7 @@ fun SceneDetailScreen(
                                 detailsLabel = "Edit scene",
                                 onEditLayout = { run({ editor.startEditing() }, "Couldn't start editing") },
                                 onEditDetails = onEdit?.let { edit -> { edit(scene) } },
+                                onEditWidgetLayout = onEditWidgetLayout?.let { edit -> { edit(scene) } },
                             )
                         }
                         if (isCurrent && fixes.isNotEmpty()) {

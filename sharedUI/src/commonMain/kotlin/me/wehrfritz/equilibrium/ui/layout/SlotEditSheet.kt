@@ -56,6 +56,7 @@ internal fun SlotEditSheet(
     groups: List<CommandGroup>,
     onApply: (Slot?) -> Unit,
     onDismiss: () -> Unit,
+    title: String? = null,
 ) {
     var commandId by remember { mutableStateOf(slot?.commandId) }
     var label by remember { mutableStateOf(slot?.label.orEmpty()) }
@@ -85,7 +86,7 @@ internal fun SlotEditSheet(
                 Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = onDismiss) { Text("Cancel") }
                     Text(
-                        "${component.displayName} – ${slotName(component, key)}",
+                        title ?: "${component.displayName} – ${slotName(component, key)}",
                         Modifier.weight(1f),
                         style = MaterialTheme.typography.titleMedium,
                         textAlign = TextAlign.Center,

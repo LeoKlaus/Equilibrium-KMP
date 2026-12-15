@@ -54,6 +54,7 @@ private sealed interface ScenesRoute {
     data object List : ScenesRoute
     data class Detail(val scene: Scene) : ScenesRoute
     data class Edit(val scene: Scene) : ScenesRoute
+    data class WidgetLayout(val scene: Scene) : ScenesRoute
     data object Create : ScenesRoute
     data class Setup(val scene: Scene) : ScenesRoute
 }
@@ -88,7 +89,9 @@ fun ScenesScreen(onError: (String) -> Unit) {
             onBack = ::pop,
             onEdit = { push(ScenesRoute.Edit(it)) },
             onError = onError,
+            onEditWidgetLayout = { push(ScenesRoute.WidgetLayout(it)) },
         )
+        is ScenesRoute.WidgetLayout -> WidgetLayoutScreen(route.scene, onBack = ::pop)
         is ScenesRoute.Edit -> CreateSceneScreen(
             existing = route.scene,
             onBack = ::pop,
