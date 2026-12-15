@@ -47,7 +47,7 @@ fun LayoutEditMenu(
     onEditLayout: () -> Unit,
     onEditDetails: (() -> Unit)?,
     onShowCommands: (() -> Unit)? = null,
-    onEditWidgetLayout: (() -> Unit)? = null,
+    extraItems: List<Pair<String, () -> Unit>> = emptyList(),
 ) {
     var open by remember { mutableStateOf(false) }
 
@@ -57,8 +57,8 @@ fun LayoutEditMenu(
         if (onEditDetails != null) {
             DropdownMenuItem(text = { Text(detailsLabel) }, onClick = { open = false; onEditDetails() })
         }
-        if (onEditWidgetLayout != null) {
-            DropdownMenuItem(text = { Text("Edit widget layout") }, onClick = { open = false; onEditWidgetLayout() })
+        extraItems.forEach { (label, action) ->
+            DropdownMenuItem(text = { Text(label) }, onClick = { open = false; action() })
         }
         if (onShowCommands != null) {
             DropdownMenuItem(text = { Text("Commands") }, onClick = { open = false; onShowCommands() })

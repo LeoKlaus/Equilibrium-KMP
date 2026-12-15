@@ -9,6 +9,17 @@ plugins {
 }
 
 kotlin {
+    // Code that must stay out of the browser builds goes into nonWebMain.
+    applyDefaultHierarchyTemplate {
+        common {
+            group("nonWeb") {
+                withAndroidTarget()
+                withJvm()
+                withApple()
+            }
+        }
+    }
+
     listOf(
         iosArm64(),
         iosSimulatorArm64(),
@@ -48,6 +59,8 @@ kotlin {
     }
 
     sourceSets {
+        // The Android library target isn't picked up by the hierarchy group above.
+        androidMain.get().dependsOn(getByName("nonWebMain"))
         commonMain.dependencies {
             implementation(libs.kotlinx.serialization.json)
             implementation(libs.kotlinx.coroutines.core)

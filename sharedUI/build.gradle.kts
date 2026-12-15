@@ -9,6 +9,16 @@ plugins {
 }
 
 kotlin {
+    // Code that must stay out of the browser builds goes into nonWebMain.
+    applyDefaultHierarchyTemplate {
+        common {
+            group("nonWeb") {
+                withAndroidTarget()
+                withJvm()
+            }
+        }
+    }
+
     jvm()
 
     js {
@@ -42,6 +52,8 @@ kotlin {
     }
 
     sourceSets {
+        // The Android library target isn't picked up by the hierarchy group above.
+        androidMain.get().dependsOn(getByName("nonWebMain"))
         androidMain.dependencies {
             implementation(libs.androidx.activity.compose)
             implementation(libs.compose.uiToolingPreview)

@@ -41,6 +41,8 @@ import me.wehrfritz.equilibrium.api.Macro
 import me.wehrfritz.equilibrium.api.Scene
 import me.wehrfritz.equilibrium.api.SceneStatus
 import me.wehrfritz.equilibrium.ui.LocalEquilibriumSession
+import me.wehrfritz.equilibrium.ui.LocalSceneTools
+import me.wehrfritz.equilibrium.ui.SceneTool
 import me.wehrfritz.equilibrium.ui.layout.LayoutEditActions
 import me.wehrfritz.equilibrium.ui.layout.LayoutEditMenu
 import me.wehrfritz.equilibrium.ui.layout.CommandGroup
@@ -55,7 +57,7 @@ fun SceneDetailScreen(
     onEdit: ((Scene) -> Unit)?,
     onError: (String) -> Unit,
     allowsEditing: Boolean = true,
-    onEditWidgetLayout: ((Scene) -> Unit)? = null,
+    onOpenTool: (SceneTool, Scene) -> Unit = { _, _ -> },
 ) {
     val session = LocalEquilibriumSession.current
     val scope = rememberCoroutineScope()
@@ -148,7 +150,7 @@ fun SceneDetailScreen(
                                 detailsLabel = "Edit scene",
                                 onEditLayout = { run({ editor.startEditing() }, "Couldn't start editing") },
                                 onEditDetails = onEdit?.let { edit -> { edit(scene) } },
-                                onEditWidgetLayout = onEditWidgetLayout?.let { edit -> { edit(scene) } },
+                                extraItems = LocalSceneTools.current.map { tool -> tool.label to { onOpenTool(tool, scene) } },
                             )
                         }
                         if (isCurrent && fixes.isNotEmpty()) {

@@ -10,7 +10,6 @@ import me.wehrfritz.equilibrium.hub.HubRepository
 import me.wehrfritz.equilibrium.hub.NoOpHubDiscovery
 import me.wehrfritz.equilibrium.storage.AppSettings
 import me.wehrfritz.equilibrium.storage.KeyValueStore
-import me.wehrfritz.equilibrium.widget.WidgetLayoutStore
 import me.wehrfritz.equilibrium.ui.hub.DiscoverHubsScreen
 import me.wehrfritz.equilibrium.ui.theme.EquilibriumTheme
 
@@ -22,18 +21,18 @@ import me.wehrfritz.equilibrium.ui.theme.EquilibriumTheme
 fun EquilibriumApp(
     store: KeyValueStore,
     discovery: HubDiscovery = NoOpHubDiscovery(),
+    sceneTools: List<SceneTool> = emptyList(),
 ) {
     val session = remember(store, discovery) {
         EquilibriumSession(
             repository = HubRepository(store),
             settings = AppSettings(store),
-            widgetLayouts = WidgetLayoutStore(store),
             discovery = discovery,
         )
     }
 
     EquilibriumTheme {
-        CompositionLocalProvider(LocalEquilibriumSession provides session) {
+        CompositionLocalProvider(LocalEquilibriumSession provides session, LocalSceneTools provides sceneTools) {
             val currentHub by session.currentHub.collectAsState()
             if (currentHub == null) {
                 DiscoverHubsScreen()

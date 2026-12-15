@@ -48,13 +48,14 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import me.wehrfritz.equilibrium.api.Scene
 import me.wehrfritz.equilibrium.ui.LocalEquilibriumSession
+import me.wehrfritz.equilibrium.ui.SceneTool
 import me.wehrfritz.equilibrium.ui.components.DeleteConfirmDialog
 
 private sealed interface ScenesRoute {
     data object List : ScenesRoute
     data class Detail(val scene: Scene) : ScenesRoute
     data class Edit(val scene: Scene) : ScenesRoute
-    data class WidgetLayout(val scene: Scene) : ScenesRoute
+    data class Tool(val tool: SceneTool, val scene: Scene) : ScenesRoute
     data object Create : ScenesRoute
     data class Setup(val scene: Scene) : ScenesRoute
 }
@@ -89,9 +90,9 @@ fun ScenesScreen(onError: (String) -> Unit) {
             onBack = ::pop,
             onEdit = { push(ScenesRoute.Edit(it)) },
             onError = onError,
-            onEditWidgetLayout = { push(ScenesRoute.WidgetLayout(it)) },
+            onOpenTool = { tool, scene -> push(ScenesRoute.Tool(tool, scene)) },
         )
-        is ScenesRoute.WidgetLayout -> WidgetLayoutScreen(route.scene, onBack = ::pop)
+        is ScenesRoute.Tool -> route.tool.content(route.scene, ::pop)
         is ScenesRoute.Edit -> CreateSceneScreen(
             existing = route.scene,
             onBack = ::pop,

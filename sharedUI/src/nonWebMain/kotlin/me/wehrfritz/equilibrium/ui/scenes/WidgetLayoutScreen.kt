@@ -47,6 +47,7 @@ import me.wehrfritz.equilibrium.ui.layout.SlotEditSheet
 import me.wehrfritz.equilibrium.ui.layout.SlotIcon
 import me.wehrfritz.equilibrium.ui.layout.hasSlotIcon
 import me.wehrfritz.equilibrium.widget.WidgetLayout
+import me.wehrfritz.equilibrium.widget.WidgetLayoutStore
 import me.wehrfritz.equilibrium.widget.WidgetSize
 
 private data class GridPosition(val x: Int, val y: Int)
@@ -65,7 +66,7 @@ private val WidgetSize.title: String
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun WidgetLayoutScreen(scene: Scene, onBack: () -> Unit) {
+fun WidgetLayoutScreen(scene: Scene, store: WidgetLayoutStore, onBack: () -> Unit) {
     val session = LocalEquilibriumSession.current
     val hubId = session.currentHub.value?.id
     val sceneId = scene.id
@@ -73,7 +74,7 @@ fun WidgetLayoutScreen(scene: Scene, onBack: () -> Unit) {
     var edited by remember { mutableStateOf<GridPosition?>(null) }
     var layout by remember(size, hubId, sceneId) {
         mutableStateOf(
-            if (hubId != null && sceneId != null) session.widgetLayouts.layout(hubId, sceneId, size) ?: WidgetLayout() else WidgetLayout(),
+            if (hubId != null && sceneId != null) store.layout(hubId, sceneId, size) ?: WidgetLayout() else WidgetLayout(),
         )
     }
 
@@ -134,7 +135,7 @@ fun WidgetLayoutScreen(scene: Scene, onBack: () -> Unit) {
                 groups = groups,
                 onApply = { slot ->
                     layout = layout.with(position.x, position.y, slot?.takeIf { it.commandId != null })
-                    session.widgetLayouts.save(hubId, sceneId, size, layout)
+                    store.save(hubId, sceneId, size, layout)
                 },
                 onDismiss = { edited = null },
                 title = "Widget button",

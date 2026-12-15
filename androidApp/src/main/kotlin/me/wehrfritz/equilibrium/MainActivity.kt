@@ -7,6 +7,7 @@ import androidx.activity.enableEdgeToEdge
 import me.wehrfritz.equilibrium.hub.AndroidHubDiscovery
 import me.wehrfritz.equilibrium.storage.AndroidKeyValueStore
 import me.wehrfritz.equilibrium.ui.EquilibriumApp
+import me.wehrfritz.equilibrium.ui.widgetLayoutTool
 
 class MainActivity : ComponentActivity() {
 
@@ -18,7 +19,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         setContent {
-            EquilibriumApp(store = store, discovery = discovery)
+            EquilibriumApp(store = store, discovery = discovery, sceneTools = listOf(widgetLayoutTool(store)))
         }
     }
 }
