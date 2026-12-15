@@ -7,6 +7,7 @@ struct EquilibriumWidgetsBundle: WidgetBundle {
         SceneControlWidget()
         if #available(iOS 18.0, *) {
             SceneToggleControl()
+            CommandControl()
         }
     }
 }
