@@ -10,6 +10,7 @@ struct ContentView: View {
     @EnvironmentObject private var errorHandler: ErrorHandler
 
     @State private var showScene = false
+    @State private var linkedScene: SharedLogic.Scene?
 
     var body: some View {
         Group {
@@ -71,6 +72,18 @@ struct ContentView: View {
                 .presentationDetents([.medium, .large])
             }
         }
+        .sheet(isPresented: Binding(get: { linkedScene != nil }, set: { if !$0 { linkedScene = nil } })) {
+            if let scene = linkedScene {
+                NavigationStack {
+                    SceneDetailView(scene: scene, allowsEditing: false)
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) { Button("Close") { linkedScene = nil } }
+                        }
+                }
+                .presentationDetents([.medium, .large])
+            }
+        }
+        .onOpenURL(perform: self.open)
         .onChange(of: session.currentSceneStatus?.currentScene == nil) { _, none in
             if none { showScene = false }
         }
@@ -83,6 +96,23 @@ struct ContentView: View {
         }
         .onDisappear {
             Task { try? await session.closeStatusWebsocket() }
+        }
+    }
+
+    /// Handles `equilibrium://scene/<id>`, which the widget links to.
+    private func open(_ url: URL) {
+        guard url.scheme == "equilibrium", url.host == "scene",
+              let id = Int32(url.lastPathComponent) else { return }
+        if session.currentSceneStatus?.currentScene?.id?.int32Value == id {
+            showScene = true
+            return
+        }
+        Task {
+            do {
+                linkedScene = try await session.scene(id)
+            } catch {
+                errorHandler.handle(error, while: "opening scene")
+            }
         }
     }
 }
