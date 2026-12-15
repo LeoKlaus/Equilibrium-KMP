@@ -99,7 +99,7 @@ struct SceneWidgetEntryView: View {
                         HStack(spacing: WidgetGrid.spacing) {
                             ForEach(0..<grid.columns, id: \.self) { column in
                                 if let slot = layout.slotAt(x: Int32(column), y: Int32(row)) {
-                                    SlotButton(hub: hub, slot: slot)
+                                    SlotButton(hub: hub, slot: slot, imageData: slot.iconId.flatMap { entry.slotIcons[$0.int32Value] })
                                 } else {
                                     PlaceholderCell()
                                 }
@@ -154,11 +154,14 @@ private struct PlaceholderCell: View {
 private struct SlotButton: View {
     let hub: HubEntity
     let slot: Slot
+    let imageData: Data?
 
     var body: some View {
         if let id = slot.commandId?.intValue {
             Button(intent: SendCommandIntent(hub: hub, command: CommandEntity(commandId: id))) {
-                if let symbol = SlotSymbols.shared.find(key: slot.symbol)?.sfSymbol {
+                if let imageData, let image = UIImage(data: imageData) {
+                    WidgetImage(image: image, cornerRadius: 4).padding(8)
+                } else if let symbol = SlotSymbols.shared.find(key: slot.symbol)?.sfSymbol {
                     Image(systemName: symbol)
                 } else if let label = slot.label {
                     Text(label).font(.caption2).lineLimit(1)

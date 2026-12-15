@@ -9,6 +9,8 @@ struct StatusTimelineEntry: TimelineEntry {
     let status: StatusReport?
     let error: String?
     var icons: [String: Data] = [:]
+    /// Images of the layout's buttons by hub image id.
+    var slotIcons: [Int32: Data] = [:]
     /// The buttons configured for the running scene at this widget size; nil if there are none.
     var layout: WidgetLayout?
 
@@ -43,11 +45,18 @@ struct StatusProvider: AppIntentTimelineProvider {
             return entry(configuration, hub: nil, status: nil, error: Self.noHubMessage)
         }
         do {
-            let (status, icons) = try await hub.withApi { api in
-                (try await api.status(), await Self.icons(for: configuration.scenes, using: api))
+            let family = context.family
+            let (status, icons, layout, slotIcons) = try await hub.withApi { api -> (StatusReport, [String: Data], WidgetLayout?, [Int32: Data]) in
+                let status = try await api.status()
+                let layout = Self.layout(hub: hub, status: status, family: family)
+                return (
+                    status,
+                    await Self.icons(for: configuration.scenes, using: api),
+                    layout,
+                    await Self.slotIcons(for: layout, using: api)
+                )
             }
-            let layout = Self.layout(hub: hub, status: status, family: context.family)
-            return entry(configuration, hub: hub, status: status, error: nil, icons: icons, layout: layout)
+            return entry(configuration, hub: hub, status: status, error: nil, icons: icons, layout: layout, slotIcons: slotIcons)
         } catch {
             return entry(configuration, hub: nil, status: nil, error: error.localizedDescription)
         }
@@ -64,7 +73,8 @@ struct StatusProvider: AppIntentTimelineProvider {
         status: StatusReport?,
         error: String?,
         icons: [String: Data] = [:],
-        layout: WidgetLayout? = nil
+        layout: WidgetLayout? = nil,
+        slotIcons: [Int32: Data] = [:]
     ) -> StatusTimelineEntry {
         StatusTimelineEntry(
             date: .now,
@@ -74,6 +84,7 @@ struct StatusProvider: AppIntentTimelineProvider {
             status: status,
             error: error,
             icons: icons,
+            slotIcons: slotIcons,
             layout: layout
         )
     }
@@ -99,6 +110,17 @@ struct StatusProvider: AppIntentTimelineProvider {
             group.cancelAll()
             return first ?? [:]
         }
+    }
+
+    /// Images of the layout's buttons by hub image id, skipping any that can't be loaded.
+    private static func slotIcons(for layout: WidgetLayout?, using api: HubShortcutsApi) async -> [Int32: Data] {
+        var icons: [Int32: Data] = [:]
+        for id in Set((layout?.cells ?? []).compactMap { $0.slot.iconId?.int32Value }) {
+            guard let data = try? await api.image(id: id).toData(),
+                  let thumbnail = data.widgetThumbnail(maxPixelSize: 96) else { continue }
+            icons[id] = thumbnail
+        }
+        return icons
     }
 
     /// Scene images by scene id, shrunk to fit a widget. Scenes whose image can't be loaded fall back to a symbol.

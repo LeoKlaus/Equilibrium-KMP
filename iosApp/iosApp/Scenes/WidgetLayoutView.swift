@@ -88,7 +88,9 @@ struct WidgetLayoutView: View {
     @ViewBuilder
     private func cellContent(_ slot: Slot?) -> some View {
         if let slot {
-            if let symbol = SlotSymbols.shared.find(key: slot.symbol)?.sfSymbol {
+            if let iconId = slot.iconId {
+                ImageView(id: iconId.int32Value).padding(6)
+            } else if let symbol = SlotSymbols.shared.find(key: slot.symbol)?.sfSymbol {
                 Image(systemName: symbol).foregroundStyle(.tint)
             } else {
                 Text(slot.label ?? slot.commandId.flatMap { commandNames[$0.int32Value] } ?? "")
