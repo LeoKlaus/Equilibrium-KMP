@@ -11,9 +11,10 @@ extension View {
         detailsLabel: String,
         editable: Bool = true,
         commands: (() -> AnyView)? = nil,
+        widgetLayout: (() -> AnyView)? = nil,
         @ViewBuilder details: @escaping () -> Details
     ) -> some View {
-        modifier(LayoutEditing(model: model, title: title, detailsLabel: detailsLabel, editable: editable, commands: commands, details: details))
+        modifier(LayoutEditing(model: model, title: title, detailsLabel: detailsLabel, editable: editable, commands: commands, widgetLayout: widgetLayout, details: details))
     }
 }
 
@@ -24,10 +25,12 @@ private struct LayoutEditing<Details: View>: ViewModifier {
     let detailsLabel: String
     let editable: Bool
     let commands: (() -> AnyView)?
+    let widgetLayout: (() -> AnyView)?
     @ViewBuilder let details: () -> Details
 
     @State private var showDetails = false
     @State private var showCommands = false
+    @State private var showWidgetLayout = false
     @State private var confirmReset = false
 
     private var editing: Bool { model?.isEditing == true }
@@ -49,6 +52,7 @@ private struct LayoutEditing<Details: View>: ViewModifier {
             .navigationBarBackButtonHidden(editing)
             .navigationDestination(isPresented: $showDetails, destination: details)
             .navigationDestination(isPresented: $showCommands) { commands?() }
+            .navigationDestination(isPresented: $showWidgetLayout) { widgetLayout?() }
             .toolbar {
                 if editing {
                     ToolbarItem(placement: .cancellationAction) {
@@ -82,6 +86,9 @@ private struct LayoutEditing<Details: View>: ViewModifier {
                         Menu {
                             Button("Edit layout", systemImage: "rectangle.3.group") { run("starting layout editing") { try await $0.startEditing() } }
                             Button(detailsLabel, systemImage: "square.and.pencil") { showDetails = true }
+                            if widgetLayout != nil {
+                                Button("Edit widget layout", systemImage: "square.grid.2x2") { showWidgetLayout = true }
+                            }
                             if commands != nil {
                                 Button("Commands", systemImage: "list.bullet") { showCommands = true }
                             }

@@ -99,7 +99,7 @@ struct SceneDetailView: View {
     var body: some View {
         content
             .task(getScene)
-            .layoutEditing(layout, title: scene.name ?? "", detailsLabel: "Edit scene", editable: allowsEditing) { CreateSceneView(scene: scene) }
+            .layoutEditing(layout, title: scene.name ?? "", detailsLabel: "Edit scene", editable: allowsEditing, widgetLayout: { AnyView(WidgetLayoutView(scene: scene)) }) { CreateSceneView(scene: scene) }
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
