@@ -10,7 +10,7 @@ struct ImageView: View {
     @EnvironmentObject private var errorHandler: ErrorHandler
     @Environment(HubSession.self) private var session
 
-    @AppStorage("invertImagesInDarkMode") private var invertImagesInDarkMode = true
+    @AppStorage("invertImagesInDarkMode", store: UserDefaults(suiteName: AppGroup.identifier)) private var invertImagesInDarkMode = true
 
     let id: Int32?
 

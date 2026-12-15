@@ -3,18 +3,13 @@ import WidgetKit
 
 struct SmallGridItem: View {
     let scene: SceneEntity
+    var imageData: Data?
 
     var body: some View {
         HStack {
-            Text(String(scene.name.first ?? "U"))
-                .font(.title)
-                .background {
-                    Circle()
-                        .fill(.gray.opacity(0.1))
-                        .frame(width: 50, height: 50)
-                }
+            SceneIcon(scene: scene, imageData: imageData)
                 .widgetAccentable()
-                .frame(maxWidth: 60, maxHeight: 60)
+                .frame(width: 38, height: 38)
 
             Text(scene.name)
                 .widgetAccentable()

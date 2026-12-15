@@ -21,9 +21,9 @@ private enum Mock {
         )
     }
 
-    static func scene(_ id: Int32, _ name: String, devices: [Device]? = nil) -> SharedLogic.Scene {
+    static func scene(_ id: Int32, _ name: String, symbol: String? = nil, devices: [Device]? = nil) -> SharedLogic.Scene {
         SharedLogic.Scene(
-            id: KotlinInt(int: id), name: name, image: nil, imageId: nil, symbol: nil,
+            id: KotlinInt(int: id), name: name, image: nil, imageId: nil, symbol: symbol,
             bluetoothAddress: nil, keymap: nil, devices: devices, deviceIds: nil,
             startMacro: nil, startMacroId: nil, stopMacro: nil, stopMacroId: nil, macros: nil, macroIds: nil
         )
@@ -38,7 +38,7 @@ private enum Mock {
     ])
 
     static let scenes = [
-        SceneEntity(scene(1, "Watch Apple TV"))!,
+        SceneEntity(scene(1, "Watch Apple TV", symbol: "play"))!,
         SceneEntity(scene(2, "Play PS5"))!,
         SceneEntity(scene(3, "Listen to Music"))!,
     ]

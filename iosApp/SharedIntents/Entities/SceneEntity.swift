@@ -9,12 +9,16 @@ struct SceneEntity: AppEntity {
     let sceneId: Int
     let name: String
     let devices: String
+    let symbol: String?
+    let imageId: Int?
 
     init?(_ scene: SharedLogic.Scene) {
         guard let id = scene.id?.intValue else { return nil }
         self.id = String(id)
         sceneId = id
         name = scene.name ?? "Untitled Scene"
+        symbol = scene.symbol
+        imageId = scene.image?.id?.intValue ?? scene.imageId?.intValue
         devices = (scene.devices ?? []).map(\.name).joined(separator: ", ")
     }
 

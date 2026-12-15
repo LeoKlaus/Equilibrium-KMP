@@ -2,7 +2,7 @@ import SwiftUI
 
 struct SettingsView: View {
 
-    @AppStorage("invertImagesInDarkMode") private var invertImagesInDarkMode = true
+    @AppStorage("invertImagesInDarkMode", store: UserDefaults(suiteName: AppGroup.identifier)) private var invertImagesInDarkMode = true
 
     var body: some View {
         NavigationStack {

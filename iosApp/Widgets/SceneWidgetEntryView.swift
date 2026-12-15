@@ -28,10 +28,8 @@ struct SceneWidgetEntryView: View {
             HStack {
                 ForEach(entry.scenes.prefix(2), id: \.id) { scene in
                     Button(intent: StartSceneIntent(hub: hub, scene: scene)) {
-                        Text(String(scene.name.first ?? "U"))
-                            .font(.title3)
-                            .padding(5)
-                            .background { Circle().fill(.thickMaterial) }
+                        SceneIcon(scene: scene, imageData: entry.icons[scene.id])
+                            .frame(width: 36, height: 36)
                             .widgetAccentable()
                     }
                     .buttonStyle(.plain)
@@ -39,10 +37,10 @@ struct SceneWidgetEntryView: View {
                 }
             }
         } else {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 95))]) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 110))]) {
                 ForEach(entry.scenes, id: \.id) { scene in
                     Button(intent: StartSceneIntent(hub: hub, scene: scene)) {
-                        SmallGridItem(scene: scene)
+                        SmallGridItem(scene: scene, imageData: entry.icons[scene.id])
                     }
                     .buttonStyle(.plain)
                     .frame(maxHeight: 60)

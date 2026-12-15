@@ -32,6 +32,9 @@ class HubShortcutsApi internal constructor(private val api: EquilibriumApiHandle
         api.getAs<List<Command>>(ApiEndpoint.Commands).filter { it.deviceId == null && it.device == null }
 
     @Throws(CancellationException::class, Exception::class)
+    suspend fun image(id: Int): ByteArray = api.get(ApiEndpoint.Image(id))
+
+    @Throws(CancellationException::class, Exception::class)
     suspend fun startScene(id: Int) = api.post(ApiEndpoint.StartScene(id))
 
     @Throws(CancellationException::class, Exception::class)

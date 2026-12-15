@@ -8,6 +8,7 @@ struct StatusTimelineEntry: TimelineEntry {
     let showControls: Bool
     let status: StatusReport?
     let error: String?
+    var icons: [String: Data] = [:]
 
     var widgetURL: URL? {
         guard let id = status?.currentScene?.id else { return nil }
@@ -35,8 +36,10 @@ struct StatusProvider: AppIntentTimelineProvider {
             return entry(configuration, hub: nil, status: nil, error: Self.noHubMessage)
         }
         do {
-            let status = try await hub.withApi { try await $0.status() }
-            return entry(configuration, hub: hub, status: status, error: nil)
+            let (status, icons) = try await hub.withApi { api in
+                (try await api.status(), await Self.icons(for: configuration.scenes, using: api))
+            }
+            return entry(configuration, hub: hub, status: status, error: nil, icons: icons)
         } catch {
             return entry(configuration, hub: nil, status: nil, error: error.localizedDescription)
         }
@@ -51,7 +54,8 @@ struct StatusProvider: AppIntentTimelineProvider {
         _ configuration: SelectScenesIntent,
         hub: HubEntity?,
         status: StatusReport?,
-        error: String?
+        error: String?,
+        icons: [String: Data] = [:]
     ) -> StatusTimelineEntry {
         StatusTimelineEntry(
             date: .now,
@@ -59,7 +63,20 @@ struct StatusProvider: AppIntentTimelineProvider {
             scenes: configuration.scenes,
             showControls: configuration.showControls,
             status: status,
-            error: error
+            error: error,
+            icons: icons
         )
+    }
+
+    /// Scene images by scene id, shrunk to fit a widget. Scenes whose image can't be loaded fall back to a symbol.
+    private static func icons(for scenes: [SceneEntity], using api: HubShortcutsApi) async -> [String: Data] {
+        var icons: [String: Data] = [:]
+        for scene in scenes {
+            guard let imageId = scene.imageId,
+                  let data = try? await api.image(id: Int32(imageId)).toData(),
+                  let thumbnail = data.widgetThumbnail() else { continue }
+            icons[scene.id] = thumbnail
+        }
+        return icons
     }
 }
