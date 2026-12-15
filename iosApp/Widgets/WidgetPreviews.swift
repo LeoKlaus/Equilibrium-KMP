@@ -17,6 +17,14 @@ import WidgetKit
     Mock.failed
 }
 
+#Preview("Large", as: .systemLarge) {
+    SceneControlWidget()
+} timeline: {
+    Mock.idle
+    Mock.active
+    Mock.failed
+}
+
 #Preview("Accessory", as: .accessoryRectangular) {
     SceneControlWidget()
 } timeline: {

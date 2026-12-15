@@ -16,7 +16,6 @@ struct SmallGridItem: View {
                 .font(.headline)
                 .lineLimit(2)
                 .minimumScaleFactor(0.5)
-                .frame(maxWidth: .infinity)
             Spacer()
         }
         .foregroundColor(.primary)

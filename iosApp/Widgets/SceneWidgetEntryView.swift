@@ -20,6 +20,11 @@ struct SceneWidgetEntryView: View {
         return Array(entry.scenes.prefix(limit))
     }
 
+    private var showsGrid: Bool {
+        entry.error == nil && entry.hub != nil && entry.showControls && entry.status?.currentScene != nil
+            && widgetFamily != .accessoryRectangular
+    }
+
     var body: some View {
         VStack {
             if let error = entry.error {
@@ -28,7 +33,7 @@ struct SceneWidgetEntryView: View {
                 content(hub: hub)
             }
             Spacer()
-            refreshTime
+            if !showsGrid { refreshTime }
         }
     }
 
@@ -70,34 +75,43 @@ struct SceneWidgetEntryView: View {
                     .widgetAccentable()
             }
         } else {
-            HStack {
-                Button(intent: StopSceneIntent(hub: hub)) {
-                    Image(systemName: "power")
-                        .foregroundStyle(Color.red)
-                        .padding(5)
-                        .background { Circle().fill(.gray.opacity(0.1)) }
-                        .widgetAccentable(false)
-                    if let label = scene.name {
-                        Text(label)
-                            .foregroundStyle(.secondary)
-                            .font(.footnote)
-                            .widgetAccentable()
+            let grid = WidgetGrid.grid(for: widgetFamily) ?? WidgetGrid(.small)
+            VStack(spacing: WidgetGrid.spacing) {
+                if grid.hasHeader {
+                    HStack {
+                        Button(intent: StopSceneIntent(hub: hub)) {
+                            stopIcon
+                            if let label = scene.name {
+                                Text(label)
+                                    .foregroundStyle(.secondary)
+                                    .font(.footnote)
+                                    .lineLimit(1)
+                                    .widgetAccentable()
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        Spacer()
+                    }
+                    .frame(height: WidgetGrid.headerHeight)
+                }
+                ForEach(0..<grid.rows, id: \.self) { row in
+                    HStack(spacing: WidgetGrid.spacing) {
+                        ForEach(0..<grid.columns, id: \.self) { column in
+                            PlaceholderCell()
+                        }
                     }
                 }
-                .buttonStyle(.plain)
-                .frame(maxHeight: 30)
-                Spacer()
             }
-            VStack {
-                HStack {
-                    VolumeControlGroup(devices: devices, hub: hub)
-                        .widgetAccentable()
-                }
-                TransportControlGroup(devices: devices, hub: hub)
-                    .widgetAccentable()
-            }
-            Spacer()
+            .frame(maxWidth: .infinity, alignment: .top)
         }
+    }
+
+    private var stopIcon: some View {
+        Image(systemName: "power")
+            .foregroundStyle(Color.red)
+            .padding(5)
+            .background { Circle().fill(.gray.opacity(0.1)) }
+            .widgetAccentable(false)
     }
 
     private var refreshTime: some View {
@@ -114,6 +128,14 @@ struct SceneWidgetEntryView: View {
             }
             .buttonStyle(.plain)
         }
+    }
+}
+
+private struct PlaceholderCell: View {
+    var body: some View {
+        RoundedRectangle(cornerRadius: 8)
+            .fill(.gray.opacity(0.15))
+            .frame(width: WidgetGrid.cellSize, height: WidgetGrid.cellSize)
     }
 }
 
