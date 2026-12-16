@@ -125,6 +125,21 @@ private struct SceneActivityIcon: View {
     let state: SceneActivityAttributes.ContentState
 
     var body: some View {
+        if let hubId = state.hub?.id, let sceneId = state.sceneId {
+            if let data = ActivityAssets.sceneImage(hubId: hubId, sceneId: sceneId), let image = UIImage(data: data) {
+                WidgetImage(image: image)
+            } else if let key = ActivityAssets.sceneSymbol(hubId: hubId, sceneId: sceneId),
+                      let symbol = SlotSymbols.shared.find(key: key) {
+                Image(systemName: symbol.sfSymbol).resizable().scaledToFit().padding(6)
+            } else {
+                initial
+            }
+        } else {
+            initial
+        }
+    }
+
+    private var initial: some View {
         Text(String(state.sceneName.first ?? "S"))
             .font(.headline)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -162,7 +177,10 @@ private struct SceneActivityButtons: View {
 
     @ViewBuilder
     private func label(for slot: Slot) -> some View {
-        if let symbol = SlotSymbols.shared.find(key: slot.symbol)?.sfSymbol {
+        if let hubId = state.hub?.id, let iconId = slot.iconId?.int32Value,
+           let data = ActivityAssets.slotImage(hubId: hubId, iconId: iconId), let image = UIImage(data: data) {
+            WidgetImage(image: image, cornerRadius: 4).padding(8)
+        } else if let symbol = SlotSymbols.shared.find(key: slot.symbol)?.sfSymbol {
             Image(systemName: symbol)
         } else if let text = slot.label {
             Text(text).font(.caption2).lineLimit(1)
