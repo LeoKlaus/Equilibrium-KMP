@@ -36,11 +36,13 @@ enum RelaySecrets {
 enum RelayDevice {
     private static let key = "relayDeviceId"
 
+    private static let defaults = UserDefaults(suiteName: AppGroup.identifier) ?? .standard
+
     /// A random id for this install, stable until the app is deleted.
     static var id: String {
-        if let id = UserDefaults.standard.string(forKey: key) { return id }
+        if let id = defaults.string(forKey: key) { return id }
         let id = UUID().uuidString
-        UserDefaults.standard.set(id, forKey: key)
+        defaults.set(id, forKey: key)
         return id
     }
 }

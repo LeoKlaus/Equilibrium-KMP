@@ -12,6 +12,7 @@ struct iOSApp: App {
     init() {
         let repository = HubRepository(store: AppleKeyValueStore(suiteName: AppGroup.identifier))
         _session = State(initialValue: HubSession(repository: repository))
+        ActivityTokenObserver.start()
     }
 
     var body: some SwiftUI.Scene {
