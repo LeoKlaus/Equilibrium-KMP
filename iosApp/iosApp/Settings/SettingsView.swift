@@ -42,6 +42,11 @@ struct SettingsView: View {
                     }
                     if webhooksEnabled {
                         NavigationLink {
+                            PushSetupView()
+                        } label: {
+                            Label("Live Activities & Widgets", systemImage: "bolt.horizontal.circle")
+                        }
+                        NavigationLink {
                             WebhooksView()
                         } label: {
                             Label("Webhooks", systemImage: "arrow.up.forward.app")

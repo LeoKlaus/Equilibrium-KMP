@@ -13,7 +13,7 @@ struct WebhooksView: View {
         ManagedListView(
             title: "Webhooks",
             noun: "webhook",
-            load: session.loadWebhooks,
+            load: { try await session.loadWebhooks().filter { !RelayWebhook.isRelay($0) } },
             itemId: { $0.id },
             itemName: { $0.name },
             delete: session.deleteWebhook,
