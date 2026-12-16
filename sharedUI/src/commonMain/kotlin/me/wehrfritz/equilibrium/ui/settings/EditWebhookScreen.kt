@@ -92,11 +92,13 @@ fun EditWebhookScreen(
     var bodyFormat by remember { mutableStateOf(existing?.bodyFormat ?: WebhookBodyFormat.JSON) }
     var body by remember { mutableStateOf(TextFieldValue(existing?.bodyTemplate ?: "")) }
     val events = remember { (existing?.events ?: emptyList()).toMutableStateList() }
+    var allEventTypes by remember { mutableStateOf(existing?.events.isNullOrEmpty()) }
     val sceneIds = remember { (existing?.sceneIds ?: emptyList()).toMutableStateList() }
+    var allScenes by remember { mutableStateOf(existing?.sceneIds.isNullOrEmpty()) }
     var enabled by remember { mutableStateOf(existing?.enabled ?: true) }
     var saving by remember { mutableStateOf(false) }
 
-    val canSave = name.isNotBlank() && url.isNotBlank() && !saving
+    val canSave = name.isNotBlank() && url.isNotBlank() && (allEventTypes || events.isNotEmpty()) && (allScenes || sceneIds.isNotEmpty()) && !saving
 
     fun save() {
         val webhook = Webhook(
@@ -107,8 +109,8 @@ fun EditWebhookScreen(
             headers = headers.filter { it.header.isNotBlank() }.toHeaderMap().ifEmpty { null },
             bodyTemplate = if (method in bodyMethods) body.text.ifBlank { null } else null,
             bodyFormat = bodyFormat,
-            events = events.toList(),
-            sceneIds = sceneIds.toList(),
+            events = if (allEventTypes) emptyList() else events.toList(),
+            sceneIds = if (allScenes) emptyList() else sceneIds.toList(),
             enabled = enabled,
         )
         saving = true
@@ -158,17 +160,26 @@ fun EditWebhookScreen(
             }
 
             SectionLabel("When to send")
-            Caption("Leave everything unchecked to send for every event and every scene.")
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth()) {
+                Text("All events")
+                Switch(checked = allEventTypes, onCheckedChange = { allEventTypes = it })
+            }
             val available = allEvents
-            if (available == null) {
+            if (!allEventTypes && available == null) {
                 CircularProgressIndicator()
-            } else {
+            } else if (!allEventTypes && available != null) {
                 available.forEach { event ->
                     CheckRow(event, event in events) { checked -> if (checked) events.add(event) else events.remove(event) }
                 }
             }
-            if (scenes.isNotEmpty()) {
-                SectionLabel("Scenes")
+            SectionLabel("Scenes")
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth()) {
+                Text("All scenes")
+                Switch(checked = allScenes, onCheckedChange = { allScenes = it })
+            }
+            if (!allScenes) {
                 scenes.forEach { scene ->
                     val id = scene.id ?: return@forEach
                     CheckRow(scene.name ?: "Scene $id", id in sceneIds) { checked ->

@@ -26,7 +26,9 @@ struct EditWebhookView: View {
     @State private var bodyFormat: WebhookBodyFormat
     @State private var requestBody: String
     @State private var events: Set<String>
+    @State private var allEventTypes: Bool
     @State private var sceneIds: Set<Int32>
+    @State private var allScenes: Bool
     @State private var enabled: Bool
     @State private var allEvents: [String] = []
     @State private var placeholders: [WebhookPlaceholder] = []
@@ -44,13 +46,17 @@ struct EditWebhookView: View {
         _bodyFormat = State(initialValue: existing?.bodyFormat ?? .json)
         _requestBody = State(initialValue: existing?.bodyTemplate ?? "")
         _events = State(initialValue: Set(existing?.events ?? []))
+        _allEventTypes = State(initialValue: (existing?.events ?? []).isEmpty)
         _sceneIds = State(initialValue: Set((existing?.sceneIds ?? []).map(\.int32Value)))
+        _allScenes = State(initialValue: (existing?.sceneIds ?? []).isEmpty)
         _enabled = State(initialValue: existing?.enabled ?? true)
     }
 
     private var canSave: Bool {
         !name.trimmingCharacters(in: .whitespaces).isEmpty
             && !url.trimmingCharacters(in: .whitespaces).isEmpty
+            && (allEventTypes || !events.isEmpty)
+            && (allScenes || !sceneIds.isEmpty)
             && !isSaving
     }
 
@@ -69,8 +75,8 @@ struct EditWebhookView: View {
             headers: headerMap.isEmpty ? nil : headerMap,
             bodyTemplate: hasBody && !requestBody.isEmpty ? requestBody : nil,
             bodyFormat: bodyFormat,
-            events: allEvents.filter { events.contains($0) },
-            sceneIds: session.scenes.compactMap(\.id).filter { sceneIds.contains($0.int32Value) },
+            events: allEventTypes ? [] : allEvents.filter { events.contains($0) },
+            sceneIds: allScenes ? [] : session.scenes.compactMap(\.id).filter { sceneIds.contains($0.int32Value) },
             enabled: enabled
         )
         isSaving = true
@@ -113,23 +119,27 @@ struct EditWebhookView: View {
             }
 
             Section {
-                ForEach(allEvents, id: \.self) { event in
-                    Toggle(event, isOn: toggle(event, in: $events))
+                Toggle("All events", isOn: $allEventTypes)
+                if !allEventTypes {
+                    ForEach(allEvents, id: \.self) { event in
+                        Toggle(event, isOn: toggle(event, in: $events))
+                    }
                 }
             } header: {
                 Text("Events")
-            } footer: {
-                Text("Leave everything unchecked to send for every event and every scene.")
             }
 
-            if !session.scenes.isEmpty {
-                Section("Scenes") {
+            Section {
+                Toggle("All scenes", isOn: $allScenes)
+                if !allScenes {
                     ForEach(session.scenes, id: \.self) { scene in
                         if let id = scene.id?.int32Value {
                             Toggle(scene.name ?? "Scene \(id)", isOn: toggle(id, in: $sceneIds))
                         }
                     }
                 }
+            } header: {
+                Text("Scenes")
             }
 
             Section("Headers") {
