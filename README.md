@@ -5,7 +5,7 @@ On iOS, not much has changed, the Android and Web builds have some bigger UI cha
 
 The iOS build is available through [TestFlight here](https://testflight.apple.com/join/dyzEZYMs), the web version is
 bundled with the [latest hub version](https://github.com/LeoKlaus/Equilibrium/releases/latest).
-There currently no pre-built binaries for Android, so you will have to build the app yourself.
+There are currently no pre-built binaries for Android, so you will have to build the app yourself.
 
 ## Screenshots
 ![Screenshots from iOS, Android and Chrome](./screenshots/Screens.webp)
