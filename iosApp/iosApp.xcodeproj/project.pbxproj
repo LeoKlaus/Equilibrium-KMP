@@ -41,14 +41,14 @@
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
-		D75393E8FC6972F6D3840CCD /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
+		D75393E8FC6972F6D3840CCD /* Exceptions for "iosApp" folder in "iosApp" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Info.plist,
 			);
 			target = 846F0D95B694EC0D4ACD75A8 /* iosApp */;
 		};
-		E5A100000000000000000009 /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
+		E5A100000000000000000009 /* Exceptions for "Widgets" folder in "EquilibriumWidgets" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Info.plist,
@@ -60,21 +60,13 @@
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		298ECA935B2D9EA54CA59597 /* Configuration */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			explicitFileTypes = {
-			};
-			explicitFolders = (
-			);
 			path = Configuration;
 			sourceTree = "<group>";
 		};
 		D840C42F317025D53A4B5785 /* iosApp */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
-				D75393E8FC6972F6D3840CCD /* PBXFileSystemSynchronizedBuildFileExceptionSet */,
-			);
-			explicitFileTypes = {
-			};
-			explicitFolders = (
+				D75393E8FC6972F6D3840CCD /* Exceptions for "iosApp" folder in "iosApp" target */,
 			);
 			path = iosApp;
 			sourceTree = "<group>";
@@ -82,21 +74,13 @@
 		E5A100000000000000000007 /* Widgets */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
-				E5A100000000000000000009 /* PBXFileSystemSynchronizedBuildFileExceptionSet */,
-			);
-			explicitFileTypes = {
-			};
-			explicitFolders = (
+				E5A100000000000000000009 /* Exceptions for "Widgets" folder in "EquilibriumWidgets" target */,
 			);
 			path = Widgets;
 			sourceTree = "<group>";
 		};
 		E5A100000000000000000008 /* SharedIntents */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			explicitFileTypes = {
-			};
-			explicitFolders = (
-			);
 			path = SharedIntents;
 			sourceTree = "<group>";
 		};
@@ -550,7 +534,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = "me.wehrfritz.Equilibrium-App.Widgets--TEAM-ID-";
+				PRODUCT_BUNDLE_IDENTIFIER = "me.wehrfritz.Equilibrium-App.Widgets";
 				PRODUCT_NAME = EquilibriumWidgets;
 				REGISTER_APP_GROUPS = YES;
 				SKIP_INSTALL = YES;
@@ -578,7 +562,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = "me.wehrfritz.Equilibrium-App.Widgets--TEAM-ID-";
+				PRODUCT_BUNDLE_IDENTIFIER = "me.wehrfritz.Equilibrium-App.Widgets";
 				PRODUCT_NAME = EquilibriumWidgets;
 				REGISTER_APP_GROUPS = YES;
 				SKIP_INSTALL = YES;
