@@ -366,7 +366,7 @@ fun CreateCommandScreen(
 
 /** A row showing [value]'s label that opens a dialog to pick another of [options]. */
 @Composable
-private fun <T> ChoiceRow(label: String, value: T, options: List<T>, text: (T) -> String, onPick: (T) -> Unit) {
+internal fun <T> ChoiceRow(label: String, value: T, options: List<T>, text: (T) -> String, onPick: (T) -> Unit) {
     var open by remember { mutableStateOf(false) }
     ValueRow(label, text(value)) { open = true }
     if (open) {

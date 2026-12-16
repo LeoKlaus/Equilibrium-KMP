@@ -37,6 +37,9 @@ import me.wehrfritz.equilibrium.api.Scene
 import me.wehrfritz.equilibrium.api.ServerInfo
 import me.wehrfritz.equilibrium.api.StatusReport
 import me.wehrfritz.equilibrium.api.UserImage
+import me.wehrfritz.equilibrium.api.ModulesManifest
+import me.wehrfritz.equilibrium.api.Webhook
+import me.wehrfritz.equilibrium.api.WebhookPlaceholder
 import me.wehrfritz.equilibrium.api.equilibriumJson
 
 /** Ported from `HubConnectionHandler.swift` and its `Convenience Methods/` extensions. */
@@ -325,6 +328,35 @@ class HubConnectionHandler internal constructor(
 
     @Throws(CancellationException::class, Exception::class)
     suspend fun sendMacro(id: Int) = requireApi().post(ApiEndpoint.SendMacro(id))
+    // endregion
+
+    // region Webhooks
+    /** Whether the hub has the optional webhook module switched on. */
+    @Throws(CancellationException::class, Exception::class)
+    suspend fun webhooksEnabled(): Boolean =
+        requireApi().getAs<ModulesManifest>(ApiEndpoint.SystemModules).modules.any { it.name == "webhooks" }
+
+    @Throws(CancellationException::class, Exception::class)
+    suspend fun getWebhooks(): List<Webhook> = requireApi().getAs(ApiEndpoint.Webhooks)
+
+    @Throws(CancellationException::class, Exception::class)
+    suspend fun createWebhook(webhook: Webhook): Webhook = requireApi().post(ApiEndpoint.Webhooks, webhook)
+
+    @Throws(CancellationException::class, Exception::class)
+    suspend fun updateWebhook(webhook: Webhook): Webhook {
+        val id = webhook.id ?: throw HubConnectionException.InvalidInput()
+        return requireApi().patch(ApiEndpoint.Webhook(id), webhook)
+    }
+
+    @Throws(CancellationException::class, Exception::class)
+    suspend fun deleteWebhook(id: Int) = requireApi().delete(ApiEndpoint.Webhook(id))
+
+    @Throws(CancellationException::class, Exception::class)
+    suspend fun getWebhookEvents(): List<String> = requireApi().getAs(ApiEndpoint.WebhookEvents)
+
+    @Throws(CancellationException::class, Exception::class)
+    suspend fun getWebhookPlaceholders(): List<WebhookPlaceholder> =
+        requireApi().getAs(ApiEndpoint.WebhookPlaceholders)
     // endregion
 
     // region WebSockets

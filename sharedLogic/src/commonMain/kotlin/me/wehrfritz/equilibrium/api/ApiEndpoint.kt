@@ -41,6 +41,12 @@ sealed class ApiEndpoint(val path: String) {
     data object LayoutComponents : ApiEndpoint("/layout/components")
 
     data object Info : ApiEndpoint("/info")
+    data object SystemModules : ApiEndpoint("/system/modules")
+
+    data object Webhooks : ApiEndpoint("/webhooks/")
+    data class Webhook(val id: Int) : ApiEndpoint("/webhooks/$id")
+    data object WebhookEvents : ApiEndpoint("/webhooks/events")
+    data object WebhookPlaceholders : ApiEndpoint("/webhooks/placeholders")
     data object SystemStatus : ApiEndpoint("/system/status")
 
     data object WsStatus : ApiEndpoint("/ws/status")
