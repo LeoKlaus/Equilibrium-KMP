@@ -13,14 +13,11 @@ struct SceneLiveActivity: Widget {
         } dynamicIsland: { context in
             let state = context.state
             return DynamicIsland {
-                DynamicIslandExpandedRegion(.leading) {
-                    SceneActivityIcon(state: state).frame(width: 36, height: 36)
-                }
-                DynamicIslandExpandedRegion(.trailing) {
-                    SceneActivityStatus(state: state)
-                }
                 DynamicIslandExpandedRegion(.center) {
-                    Text(state.sceneName).font(.headline).lineLimit(1)
+                    HStack(spacing: 8) {
+                        SceneActivityIcon(state: state).frame(width: 28, height: 28)
+                        Text(state.sceneName).font(.headline).lineLimit(1)
+                    }
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     SceneActivityButtons(state: state)
@@ -28,7 +25,7 @@ struct SceneLiveActivity: Widget {
             } compactLeading: {
                 SceneActivityIcon(state: state).frame(width: 22, height: 22)
             } compactTrailing: {
-                Image(systemName: state.statusSymbol)
+                EmptyView()
             } minimal: {
                 SceneActivityIcon(state: state)
             }
@@ -41,24 +38,6 @@ extension SceneActivityAttributes.ContentState {
     /// Opens the scene in the app, as the widget does.
     var sceneURL: URL? {
         sceneId.flatMap { URL(string: "equilibrium://scene/\($0)") }
-    }
-
-    var statusText: String {
-        switch status {
-        case "starting": "Starting"
-        case "stopping": "Stopping"
-        case "stopped": "Stopped"
-        default: "Active"
-        }
-    }
-
-    var statusSymbol: String {
-        switch status {
-        case "starting": "hourglass"
-        case "stopping": "hourglass"
-        case "stopped": "stop.circle"
-        default: "play.circle.fill"
-        }
     }
 
     /// The saved hub with the name the hub sent along.
@@ -100,10 +79,7 @@ private struct SceneActivityLockScreen: View {
         VStack(spacing: 12) {
             HStack(spacing: 12) {
                 SceneActivityIcon(state: state).frame(width: 40, height: 40)
-                VStack(alignment: .leading) {
-                    Text(state.sceneName).font(.headline).lineLimit(1)
-                    SceneActivityStatus(state: state).font(.subheadline).foregroundStyle(.secondary)
-                }
+                Text(state.sceneName).font(.headline).lineLimit(1)
                 Spacer()
                 if let hub = state.hub {
                     Button(intent: StopSceneIntent(hub: hub)) {
@@ -117,14 +93,6 @@ private struct SceneActivityLockScreen: View {
             }
             SceneActivityButtons(state: state)
         }
-    }
-}
-
-private struct SceneActivityStatus: View {
-    let state: SceneActivityAttributes.ContentState
-
-    var body: some View {
-        Label(state.statusText, systemImage: state.statusSymbol)
     }
 }
 
