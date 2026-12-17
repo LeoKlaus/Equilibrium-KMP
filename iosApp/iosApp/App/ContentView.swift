@@ -9,6 +9,7 @@ struct ContentView: View {
     @Environment(HubSession.self) private var session
     @EnvironmentObject private var errorHandler: ErrorHandler
 
+    @Environment(\.scenePhase) private var scenePhase
     @State private var showScene = false
     @State private var linkedScene: SharedLogic.Scene?
 
@@ -87,7 +88,11 @@ struct ContentView: View {
         .onChange(of: session.currentSceneStatus?.currentScene == nil) { _, none in
             if none { showScene = false }
         }
-        .task(id: session.currentHub?.id) {
+        .task(id: "\(session.currentHub?.id ?? "")-\(scenePhase == .active)") {
+            guard scenePhase == .active else {
+                try? await session.closeStatusWebsocket()
+                return
+            }
             do {
                 try await session.connectToStatusWebsocket()
             } catch {

@@ -13,12 +13,14 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.serialization.SerializationException
 import me.wehrfritz.equilibrium.api.ApiEndpoint
@@ -48,6 +50,9 @@ private val defaultApiHandlerFactory: (DiscoveredService) -> EquilibriumApiHandl
 // Exception::class)` so its exceptions cross the Kotlin/Native → Swift boundary as a
 // catchable `NSError` instead of terminating the process. `CancellationException` is
 // listed first so coroutine cancellation still surfaces as Swift cancellation.
+
+private const val STATUS_RETRY_MIN_MS = 1_000L
+private const val STATUS_RETRY_MAX_MS = 10_000L
 
 /** Ported from `HubConnectionHandler/HubConnectionError.swift`. */
 sealed class HubConnectionException(message: String) : Exception(message) {
@@ -329,27 +334,42 @@ class HubConnectionHandler internal constructor(
 
     // region WebSockets
     /**
-     * Opens `/ws/status` and consumes it on [scope], decoding each frame as a [StatusReport]
-     * into [currentSceneStatus]. Closes any existing status stream first; post-connection
-     * failures go to [errors]. Mirrors `connectToStatusWebsocket()`.
+     * Keeps `/ws/status` open on [scope], decoding each frame as a [StatusReport] into [currentSceneStatus].
+     * Closes any existing status stream first and clears the status until the new one reports. When the connection can't be opened or drops, the status is
+     * cleared (it can't be trusted any more) and the connection is retried with a growing delay; the first
+     * failure of an outage goes to [errors].
      */
     @Throws(CancellationException::class, Exception::class)
     suspend fun connectToStatusWebsocket() {
         val api = requireApi()
         closeStatusWebsocket()
+        _currentSceneStatus.value = null
 
-        val session = api.openWebSocket(ApiEndpoint.WsStatus)
-        statusSession = session
         statusJob = scope.launch {
-            try {
-                for (frame in session.incoming) {
-                    val text = frame.textOrNull() ?: continue
-                    _currentSceneStatus.value = equilibriumJson.decodeFromString<StatusReport>(text)
+            var retryDelay = STATUS_RETRY_MIN_MS
+            var reported = false
+            while (isActive) {
+                try {
+                    val session = api.openWebSocket(ApiEndpoint.WsStatus)
+                    statusSession = session
+                    retryDelay = STATUS_RETRY_MIN_MS
+                    reported = false
+                    for (frame in session.incoming) {
+                        val text = frame.textOrNull() ?: continue
+                        _currentSceneStatus.value = equilibriumJson.decodeFromString<StatusReport>(text)
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    if (!reported) _errors.tryEmit(e)
+                    reported = true
+                } finally {
+                    runCatching { statusSession?.close() }
+                    statusSession = null
                 }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                _errors.tryEmit(e)
+                _currentSceneStatus.value = null
+                delay(retryDelay)
+                retryDelay = minOf(retryDelay * 2, STATUS_RETRY_MAX_MS)
             }
         }
     }
