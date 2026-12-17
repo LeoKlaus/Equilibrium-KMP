@@ -26,7 +26,13 @@ struct iOSApp: App {
                 }
                 .environment(session)
                 .onChange(of: scenePhase, initial: true) {
-                    if scenePhase == .active { Task { await ActivityAssets.refreshAll() } }
+                    if scenePhase == .active {
+                        ReloadAllWidgetsIntent.reloadAll()
+                        Task { await ActivityAssets.refreshAll() }
+                    }
+                }
+                .onChange(of: session.currentSceneStatus.map { "\($0.currentScene?.id?.intValue ?? -1) \($0.sceneStatus)" }) { old, new in
+                    if scenePhase == .active, old != nil, new != nil { ReloadAllWidgetsIntent.reloadAll() }
                 }
         }
     }
