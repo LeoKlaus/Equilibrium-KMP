@@ -1,6 +1,6 @@
 import Foundation
 
-/// The push relay's API. The relay forwards hub scene events to Live Activities and widgets.
+/// The push relay's API. The relay forwards hub scene events to Live Activities, widgets and controls.
 struct RelayClient {
     static let baseURL = URL(string: "https://equilibriumrelay.wehrfritz.me")!
 
@@ -44,6 +44,11 @@ struct RelayClient {
 
     func deleteDevice(secret: String, deviceId: String) async throws {
         try await send("DELETE", "devices/\(deviceId)", secret: secret)
+    }
+
+    /// Replaces all the push tokens of the device's controls.
+    func putControls(secret: String, deviceId: String, tokens: [String]) async throws {
+        try await send("PUT", "devices/\(deviceId)/controls", secret: secret, body: ["tokens": tokens])
     }
 
     func putActivity(secret: String, deviceId: String, activityId: String, token: String, sceneId: Int?) async throws {

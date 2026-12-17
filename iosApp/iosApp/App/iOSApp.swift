@@ -28,6 +28,7 @@ struct iOSApp: App {
                 .onChange(of: scenePhase, initial: true) {
                     if scenePhase == .active {
                         ReloadAllWidgetsIntent.reloadAll()
+                        if #available(iOS 18.0, *) { Task { await RelayRegistrar.refreshControlTokens() } }
                         Task { await ActivityAssets.refreshAll() }
                     }
                 }

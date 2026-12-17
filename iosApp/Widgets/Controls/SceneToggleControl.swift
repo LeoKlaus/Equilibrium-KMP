@@ -149,5 +149,6 @@ struct SceneToggleControl: ControlWidget {
         .displayName("Scene")
         .description("Starts a scene, or stops it while it is running.")
         .promptsForUserConfiguration()
+        .pushHandler(RelayControlPushHandler.self)
     }
 }
