@@ -25,7 +25,7 @@ enum RelayWebhook {
             headers: ["Authorization": "Bearer \(secret)"],
             bodyTemplate: """
             {"event": "{{ EVENT }}", "scene_id": "{{ SCENE_ID }}", "scene_name": "{{ SCENE_NAME }}", \
-            "hub_name": "{{ INSTANCE_NAME }}", "timestamp": "{{ TIMESTAMP }}"}
+            "hub_name": "{{ INSTANCE_NAME }}"}
             """,
             bodyFormat: .json,
             events: ["scene.started", "scene.stopped"],
