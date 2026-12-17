@@ -9,6 +9,7 @@ struct SceneLiveActivity: Widget {
             SceneActivityLockScreen(state: context.state)
                 .padding()
                 .activityBackgroundTint(nil)
+                .widgetURL(context.state.sceneURL)
         } dynamicIsland: { context in
             let state = context.state
             return DynamicIsland {
@@ -31,11 +32,17 @@ struct SceneLiveActivity: Widget {
             } minimal: {
                 SceneActivityIcon(state: state)
             }
+            .widgetURL(state.sceneURL)
         }
     }
 }
 
 extension SceneActivityAttributes.ContentState {
+    /// Opens the scene in the app, as the widget does.
+    var sceneURL: URL? {
+        sceneId.flatMap { URL(string: "equilibrium://scene/\($0)") }
+    }
+
     var statusText: String {
         switch status {
         case "starting": "Starting"
