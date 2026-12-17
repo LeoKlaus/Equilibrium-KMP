@@ -3,6 +3,9 @@ import ActivityKit
 /// Passes the Live Activity tokens to the relay: the push-to-start token of this device and the token
 /// of every running activity, including those the relay started by push.
 enum ActivityTokenObserver {
+    /// Activities already observed: the same one shows up in `activities` and in `activityUpdates`.
+    @MainActor private static var observed: Set<String> = []
+
     @MainActor
     static func start() {
         Task {
@@ -16,7 +19,9 @@ enum ActivityTokenObserver {
         }
     }
 
+    @MainActor
     private static func observe(_ activity: Activity<SceneActivityAttributes>) {
+        guard observed.insert(activity.id).inserted else { return }
         let hubName = activity.content.state.hubName
         Task {
             for await token in activity.pushTokenUpdates {

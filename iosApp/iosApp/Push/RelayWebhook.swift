@@ -28,7 +28,7 @@ enum RelayWebhook {
             "hub_name": "{{ INSTANCE_NAME }}", "timestamp": "{{ TIMESTAMP }}"}
             """,
             bodyFormat: .json,
-            events: [],
+            events: ["scene.started", "scene.stopped"],
             sceneIds: [],
             enabled: true
         )
