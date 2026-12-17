@@ -159,7 +159,7 @@ private struct SceneActivityButtons: View {
             HStack(spacing: WidgetGrid.spacing) {
                 ForEach(0..<Self.count, id: \.self) { index in
                     if index < slots.count, let id = slots[index].commandId?.intValue {
-                        Button(intent: SendCommandIntent(hub: hub, command: CommandEntity(commandId: id))) {
+                        Button(intent: SendCommandByIdIntent(hub: hub, commandId: id)) {
                             label(for: slots[index])
                                 .frame(maxWidth: .infinity, minHeight: WidgetGrid.cellSize)
                                 .background(.gray.opacity(0.2), in: RoundedRectangle(cornerRadius: 8))

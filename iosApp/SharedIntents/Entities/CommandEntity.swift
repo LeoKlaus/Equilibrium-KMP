@@ -10,14 +10,6 @@ struct CommandEntity: AppEntity {
     let name: String
     let deviceName: String?
 
-    /// For commands known only by id, such as those placed in a widget layout.
-    init(commandId: Int) {
-        id = String(commandId)
-        self.commandId = commandId
-        name = ""
-        deviceName = nil
-    }
-
     init?(_ command: Command, deviceName: String? = nil) {
         guard let id = command.id?.intValue else { return nil }
         self.id = String(id)
