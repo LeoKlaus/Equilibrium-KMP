@@ -1,4 +1,3 @@
-import ImageIO
 import SharedLogic
 import SwiftUI
 import UIKit
@@ -46,18 +45,5 @@ struct SceneIcon: View {
                     Circle().fill(.gray.opacity(0.1)).frame(width: 50, height: 50)
                 }
         }
-    }
-}
-
-extension Data {
-    /// PNG data scaled down so a widget timeline stays small.
-    func widgetThumbnail(maxPixelSize: Int = 160) -> Data? {
-        guard let source = CGImageSourceCreateWithData(self as CFData, nil),
-              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
-                  kCGImageSourceCreateThumbnailFromImageAlways: true,
-                  kCGImageSourceCreateThumbnailWithTransform: true,
-                  kCGImageSourceThumbnailMaxPixelSize: maxPixelSize,
-              ] as CFDictionary) else { return nil }
-        return UIImage(cgImage: image).pngData()
     }
 }

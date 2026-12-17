@@ -4,6 +4,7 @@ import EasyErrorHandling
 
 @main
 struct iOSApp: App {
+    @Environment(\.scenePhase) private var scenePhase
 
     @State private var session: HubSession
     @State private var tappedErrorToast: ErrorToast?
@@ -11,6 +12,7 @@ struct iOSApp: App {
     init() {
         let repository = HubRepository(store: AppleKeyValueStore(suiteName: AppGroup.identifier))
         _session = State(initialValue: HubSession(repository: repository))
+        ActivityTokenObserver.start()
     }
 
     var body: some SwiftUI.Scene {
@@ -23,6 +25,9 @@ struct iOSApp: App {
                     ErrorHandlingSheet(toast: tappedToast)
                 }
                 .environment(session)
+                .onChange(of: scenePhase, initial: true) {
+                    if scenePhase == .active { Task { await ActivityAssets.refreshAll() } }
+                }
         }
     }
 }

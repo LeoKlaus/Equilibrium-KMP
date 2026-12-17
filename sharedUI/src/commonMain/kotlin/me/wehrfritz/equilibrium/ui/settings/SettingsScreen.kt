@@ -12,6 +12,7 @@ import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.Webhook
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -24,6 +25,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.toMutableStateList
@@ -32,6 +34,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
+import kotlinx.coroutines.CancellationException
 import me.wehrfritz.equilibrium.ui.LocalEquilibriumSession
 import me.wehrfritz.equilibrium.ui.hub.DiscoverHubsScreen
 
@@ -43,6 +46,7 @@ private sealed interface SettingsRoute {
     data object Images : SettingsRoute
     data object Commands : SettingsRoute
     data object Macros : SettingsRoute
+    data object Webhooks : SettingsRoute
 }
 
 @Composable
@@ -66,6 +70,7 @@ fun SettingsScreen(onError: (String) -> Unit) {
             onOpenBluetooth = { push(SettingsRoute.Bluetooth) },
             onOpenCommands = { push(SettingsRoute.Commands) },
             onOpenMacros = { push(SettingsRoute.Macros) },
+            onOpenWebhooks = { push(SettingsRoute.Webhooks) },
         )
         SettingsRoute.Hubs -> ConnectedHubsScreen(onBack = ::pop, onAddHub = { push(SettingsRoute.AddHub) })
         SettingsRoute.AddHub -> DiscoverHubsScreen(onConnected = ::pop)
@@ -73,6 +78,7 @@ fun SettingsScreen(onError: (String) -> Unit) {
         SettingsRoute.Bluetooth -> BluetoothDevicesScreen(onBack = ::pop, onError = onError)
         SettingsRoute.Commands -> CommandListScreen(onBack = ::pop, onError = onError)
         SettingsRoute.Macros -> MacroListScreen(onBack = ::pop, onError = onError)
+        SettingsRoute.Webhooks -> WebhookListScreen(onBack = ::pop, onError = onError)
     }
 }
 
@@ -84,7 +90,13 @@ private fun SettingsMenu(
     onOpenBluetooth: () -> Unit,
     onOpenCommands: () -> Unit,
     onOpenMacros: () -> Unit,
+    onOpenWebhooks: () -> Unit,
 ) {
+    val session = LocalEquilibriumSession.current
+    val currentHub by session.currentHub.collectAsState()
+    val webhooksEnabled by produceState(false, currentHub) {
+        value = try { session.webhooksEnabled() } catch (e: CancellationException) { throw e } catch (_: Exception) { false }
+    }
     Scaffold(
         contentWindowInsets = WindowInsets(0),
         topBar = { TopAppBar(title = { Text("Settings") }) },
@@ -96,6 +108,7 @@ private fun SettingsMenu(
             MenuRow("Bluetooth Devices", Icons.Filled.Bluetooth, onClick = onOpenBluetooth)
             MenuRow("Commands", Icons.Filled.Terminal, onClick = onOpenCommands)
             MenuRow("Macros", Icons.Filled.Bolt, onClick = onOpenMacros)
+            if (webhooksEnabled) MenuRow("Webhooks", Icons.Filled.Webhook, onClick = onOpenWebhooks)
             HorizontalDivider()
             InvertImagesRow()
         }

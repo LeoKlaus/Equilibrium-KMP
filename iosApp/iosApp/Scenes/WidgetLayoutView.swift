@@ -111,6 +111,7 @@ struct WidgetLayoutView: View {
         layout = layout.with(x: position.x, y: position.y, slot: filled)
         store.save(hubId: hubId, sceneId: sceneId, size: size, layout: layout)
         WidgetCenter.shared.reloadAllTimelines()
+        Task { await ActivityAssets.refreshAll() }
     }
 }
 

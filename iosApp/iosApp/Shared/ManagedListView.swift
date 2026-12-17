@@ -88,6 +88,7 @@ struct ManagedListView<Item: Hashable>: View {
                                 Text(itemSubtitle(item))
                                     .foregroundStyle(.secondary)
                                     .font(.footnote)
+                                    .multilineTextAlignment(.leading)
                             }
                         }
                         Spacer()

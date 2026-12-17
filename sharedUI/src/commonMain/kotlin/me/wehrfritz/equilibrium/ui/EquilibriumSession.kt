@@ -8,6 +8,8 @@ import me.wehrfritz.equilibrium.api.IrResponse
 import me.wehrfritz.equilibrium.api.Macro
 import me.wehrfritz.equilibrium.api.Scene
 import me.wehrfritz.equilibrium.api.ServerInfo
+import me.wehrfritz.equilibrium.api.Webhook
+import me.wehrfritz.equilibrium.api.WebhookPlaceholder
 import me.wehrfritz.equilibrium.api.UserImage
 import me.wehrfritz.equilibrium.api.StatusReport
 import me.wehrfritz.equilibrium.hub.DiscoveredService
@@ -87,6 +89,20 @@ class EquilibriumSession(
     suspend fun sendMacro(id: Int) = handler.sendMacro(id)
 
     suspend fun deleteMacro(id: Int) = handler.deleteMacro(id)
+
+    suspend fun webhooksEnabled(): Boolean = handler.webhooksEnabled()
+
+    suspend fun loadWebhooks(): List<Webhook> = handler.getWebhooks()
+
+    suspend fun createWebhook(webhook: Webhook): Webhook = handler.createWebhook(webhook)
+
+    suspend fun updateWebhook(webhook: Webhook): Webhook = handler.updateWebhook(webhook)
+
+    suspend fun deleteWebhook(id: Int) = handler.deleteWebhook(id)
+
+    suspend fun loadWebhookEvents(): List<String> = handler.getWebhookEvents()
+
+    suspend fun loadWebhookPlaceholders(): List<WebhookPlaceholder> = handler.getWebhookPlaceholders()
 
     suspend fun loadDevices(): List<Device> = handler.getDevices()
 

@@ -158,7 +158,7 @@ private struct SlotButton: View {
 
     var body: some View {
         if let id = slot.commandId?.intValue {
-            Button(intent: SendCommandIntent(hub: hub, command: CommandEntity(commandId: id))) {
+            Button(intent: SendCommandByIdIntent(hub: hub, commandId: id)) {
                 if let imageData, let image = UIImage(data: imageData) {
                     WidgetImage(image: image, cornerRadius: 4).padding(8)
                 } else if let symbol = SlotSymbols.shared.find(key: slot.symbol)?.sfSymbol {
@@ -184,8 +184,8 @@ private struct CommandButton: View {
     let command: Command
 
     var body: some View {
-        if let entity = CommandEntity(command) {
-            Button(intent: SendCommandIntent(hub: hub, command: entity)) {
+        if let id = command.id?.intValue {
+            Button(intent: SendCommandByIdIntent(hub: hub, commandId: id)) {
                 Image(systemName: SlotSymbols.shared.find(key: command.button.symbolKey)?.sfSymbol ?? "circle")
             }
             .buttonStyle(.plain)

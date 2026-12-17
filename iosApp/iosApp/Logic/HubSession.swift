@@ -121,6 +121,22 @@ final class HubSession {
 
     func deleteMacro(_ id: Int32) async throws { try await handler.deleteMacro(id: id) }
 
+    // MARK: - Webhooks
+
+    func webhooksEnabled() async throws -> Bool { try await handler.webhooksEnabled().boolValue }
+
+    func loadWebhooks() async throws -> [Webhook] { try await handler.getWebhooks() }
+
+    func createWebhook(_ webhook: Webhook) async throws -> Webhook { try await handler.createWebhook(webhook: webhook) }
+
+    func updateWebhook(_ webhook: Webhook) async throws -> Webhook { try await handler.updateWebhook(webhook: webhook) }
+
+    func deleteWebhook(_ id: Int32) async throws { try await handler.deleteWebhook(id: id) }
+
+    func loadWebhookEvents() async throws -> [String] { try await handler.getWebhookEvents() }
+
+    func loadWebhookPlaceholders() async throws -> [WebhookPlaceholder] { try await handler.getWebhookPlaceholders() }
+
     // MARK: - Images
 
     /// Fetches the raw bytes for [id] and bridges the Kotlin `ByteArray` to `Data`.

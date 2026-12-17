@@ -154,3 +154,37 @@ internal object StringListFromScalarsSerializer : KSerializer<List<String>> {
         return json.decodeJsonElement().jsonArray.map { it.jsonPrimitive.content }
     }
 }
+
+
+@Serializable
+data class ModuleInfo(
+    val name: String,
+    val capabilities: List<String> = emptyList(),
+    val endpoints: Map<String, String> = emptyMap(),
+)
+
+@Serializable
+data class ModulesManifest(val modules: List<ModuleInfo> = emptyList())
+
+@Serializable
+enum class WebhookBodyFormat {
+    @SerialName("json") JSON,
+    @SerialName("text") TEXT,
+}
+
+@Serializable
+data class Webhook(
+    val id: Int? = null,
+    val name: String,
+    val url: String,
+    val method: HttpMethod = HttpMethod.POST,
+    val headers: Map<String, String>? = null,
+    @SerialName("body_template") val bodyTemplate: String? = null,
+    @SerialName("body_format") val bodyFormat: WebhookBodyFormat = WebhookBodyFormat.JSON,
+    val events: List<String> = emptyList(),
+    @SerialName("scene_ids") val sceneIds: List<Int> = emptyList(),
+    val enabled: Boolean = true,
+)
+
+@Serializable
+data class WebhookPlaceholder(val name: String, val description: String)

@@ -2,6 +2,10 @@ import SwiftUI
 
 struct SettingsView: View {
 
+    @Environment(HubSession.self) private var session
+
+    @State private var webhooksEnabled = false
+
     @AppStorage("invertImagesInDarkMode", store: UserDefaults(suiteName: AppGroup.identifier)) private var invertImagesInDarkMode = true
 
     var body: some View {
@@ -36,6 +40,18 @@ struct SettingsView: View {
                     } label: {
                         Label("Macros", systemImage: "command")
                     }
+                    if webhooksEnabled {
+                        NavigationLink {
+                            PushSetupView()
+                        } label: {
+                            Label("Live Activities & Widgets", systemImage: "bolt.horizontal.circle")
+                        }
+                        NavigationLink {
+                            WebhooksView()
+                        } label: {
+                            Label("Webhooks", systemImage: "arrow.up.forward.app")
+                        }
+                    }
                 }
 
                 Section {
@@ -43,6 +59,9 @@ struct SettingsView: View {
                 } footer: {
                     Text("Inverts all images for scenes and devices while in dark mode (especially useful for black & white icons).")
                 }
+            }
+            .task(id: session.currentHub?.id) {
+                webhooksEnabled = (try? await session.webhooksEnabled()) ?? false
             }
             .navigationTitle("Settings")
             .toolbarTitleDisplayMode(.inlineLarge)
